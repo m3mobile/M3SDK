@@ -1,5 +1,6 @@
 package net.m3mobile.core.inspection
 
+import android.content.Context
 import net.m3mobile.core.InternalM3Api
 import net.m3mobile.core.source.StartUpModelVersionMapSource
 import net.m3mobile.core.source.StartUpVersionMapSource
@@ -17,4 +18,8 @@ public class InspectStartUpVersionSatisfied
         ServiceLoader.load(StartUpModelVersionMapSource::class.java)
     override val appName: String = STARTUP_APP_NAME
     override val appPackage: String = STARTUP_APP_PACKAGE
+
+    public fun assertConfigVersion(context: Context, methodName: String, requiredVersion: String) {
+        assertRequiredVersion(methodName, requiredVersion, context)
+    }
 }

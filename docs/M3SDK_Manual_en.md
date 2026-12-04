@@ -1585,6 +1585,51 @@ Resets the StartUp settings to their default values.
 M3Mobile.instance.resetStartUpSetting()
 ```
 
+### Save and apply StartUp configuration
+
+Use `saveStartUpConfig(setting, extras)` / `applyStartUpConfig()`. The first supported StartUp version is pending. Both APIs currently reject requests with `UnsatisfiedVersionException`. Once the minimum is confirmed, the same exception will reject older versions and failed version lookups. This check runs regardless of strict mode.
+
+Save queues configuration requests. Apply asks StartUp to execute its saved operations, including work saved from the UI, OEMConfig, or another SDK caller. Applying again reruns the saved list. Verify the applied values in the device settings.
+
+The `setting` argument selects the command. Use the exact Bundle keys and types below. Saving `option_reset=true` clears earlier saved requests and schedules a full reset on the next apply. Requests saved after scheduling the reset run on that apply.
+
+| `setting` | Bundle extras |
+| --- | --- |
+| `setting` | extra |
+| `option` | `option_reset` boolean |
+| `captive_portal` | `value` int, 0·1 |
+| `wifi_channel` | `value` String[] |
+| `wifi_country_code` | `value` String |
+| `wifi_freq_band` | `value` int, 0·1·2 |
+| `wifi_open_noti` | `value` int, 0·1 |
+| `wifi_roam_trigger` | `value` String |
+| `wifi_roam_delta` | `value` String |
+| `wifi_roam_period` | `value` String |
+| `wifi_sleep` | `value` int, 0·1·2 |
+| `wifi_stability` | `value` int, 1·2 |
+| `apn` | String `apn_name`, `apn_url`, `apn_proxy`, `apn_port`, `apn_user`, `apn_password`, `apn_server`, `apn_mmsc`, `apn_mms_proxy`, `apn_mms_port`, `apn_mcc`, `apn_mnc`, `apn_type`, `apn_mvno_value`. int `apn_auth_type`, `apn_protocol`, `apn_roaming`, `apn_mvno` |
+| `file_download` | String `file_url`, `file_path`, `file_rename_value`. boolean `file_rename` |
+| `ota_url` | `value` String |
+| `display` | boolean `display_auto_brightness`, `display_auto_rotate`, `display_disable_screen_lock`. int `display_brightness_step`, `display_rotate_degree`, `display_sleep`, `display_policy_control`, `display_navigation_bar`, `display_battery_percentage`, `display_screensaver_mode`. String `display_screensaver_component` |
+| `location` | `location_mode` int |
+| `language` | `language_value` String |
+| `quick_tile` | String `quick_tile_action`, `quick_tile_items`. 항목은 기존 JSON String |
+| `volume` | boolean `volume_vibrator`. int `volume_media`, `volume_ringtone`, `volume_notification`, `volume_alarm` |
+| `nfc` | boolean `nfc_on`, `nfc_beam` |
+| `launcher` | `launcher_default` String |
+| `keyboard` | boolean `keyboard_virtual`. int `keyboard_soft_keyboard_visibility`, `keyboard_notification_control`. String[] `keyboard_default` |
+| `etc` | int `etc_airplane`, `etc_bluetooth`, `etc_touch_mode`. boolean `etc_unknown`, `etc_setup_after_reboot`, `etc_bypass_setup_wizard` |
+
+```kotlin
+import android.os.Bundle
+import net.m3mobile.sdk.M3Mobile
+
+val sdk = M3Mobile.instance
+sdk.saveStartUpConfig("volume", Bundle().apply { putInt("volume_media", 4) })
+sdk.saveStartUpConfig("wifi_open_noti", Bundle().apply { putInt("value", 0) })
+sdk.applyStartUpConfig()
+```
+
 **Direct Broadcast**
 
 *   **Action**: `com.android.server.startupservice.config`
