@@ -472,6 +472,18 @@ public sealed class CategoryActivity : Activity
         var section = Section(Resource.String.startup_setting);
         AddButton(section, Resource.String.reset_startup, () =>
             RunOneWay(section, "resetStartUpSetting", () => _sdk!.ResetStartUpSetting()));
+        AddButton(section, Resource.String.save_and_apply_startup, () =>
+            RunOneWay(section, "SaveStartUpConfig x2 / ApplyStartUpConfig", () =>
+            {
+                var config = ((M3Sdk.Xamarin.M3Sdk)_sdk!).StartUpConfig;
+                using var volume = new Bundle();
+                volume.PutInt("volume_media", 4);
+                config.SaveStartUpConfig("volume", volume);
+                using var notification = new Bundle();
+                notification.PutInt("value", 0);
+                config.SaveStartUpConfig("wifi_open_noti", notification);
+                config.ApplyStartUpConfig();
+            }));
     }
 
     private void TimeSample()

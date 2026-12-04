@@ -32,6 +32,7 @@ namespace M3Sdk.Xamarin
             var guard = new M3SdkGuard(appContext);
 
             _startUp = new StartUpApi(appContext, guard);
+            StartUpConfig = new StartUpConfigApi(appContext, guard);
             _scanEmul = new ScanEmulApi(appContext, guard);
             _keyTool = new KeyToolApi(appContext, guard);
             _appCenter = new AppCenterApi(appContext, guard);
@@ -45,6 +46,9 @@ namespace M3Sdk.Xamarin
         {
             get { return _startUp; }
         }
+
+        /// <summary>Gets the StartUp configuration save and apply API.</summary>
+        public StartUpConfigApi StartUpConfig { get; }
 
         /// <inheritdoc />
         public IScanEmulApi ScanEmul

@@ -2204,6 +2204,56 @@ StartUp 설정을 기본값으로 초기화합니다.
 m3.ResetStartUpSetting();
 ```
 
+### StartUp 설정 저장 및 적용
+
+`SaveStartUpConfig(setting, extras)` / `ApplyStartUpConfig()`를 사용합니다. 첫 지원 StartUp 버전은 미확정입니다. 현재는 두 API 모두 `UnsatisfiedVersionException`으로 요청을 거부합니다. 최소 버전 확정 후에도 StartUp이 해당 버전보다 낮거나 조회할 수 없으면 같은 예외를 반환합니다. 이 검사는 strict mode 설정과 관계없이 동작합니다.
+
+저장은 설정 요청을 쌓고, 적용은 StartUp에 저장된 작업을 실행하도록 요청합니다. UI, OEMConfig 또는 다른 SDK 호출자가 저장한 작업도 함께 실행될 수 있습니다. 적용을 반복하면 저장된 목록을 다시 실행합니다. 실제 적용 결과는 단말 설정에서 확인하세요.
+
+`setting` 인자가 명령을 결정합니다. 아래 키를 정확한 타입으로 Bundle에 넣으세요. `option_reset=true`를 저장하면 앞서 저장한 새 작업을 지우고 다음 적용 시 전체 초기화를 예약합니다. 초기화 예약 이후 저장한 작업은 다음 적용에서 실행됩니다.
+
+| `setting` | Bundle extras |
+| --- | --- |
+| `setting` | extra |
+| `option` | `option_reset` bool |
+| `captive_portal` | `value` int, 0·1 |
+| `wifi_channel` | `value` string[] |
+| `wifi_country_code` | `value` string |
+| `wifi_freq_band` | `value` int, 0·1·2 |
+| `wifi_open_noti` | `value` int, 0·1 |
+| `wifi_roam_trigger` | `value` string |
+| `wifi_roam_delta` | `value` string |
+| `wifi_roam_period` | `value` string |
+| `wifi_sleep` | `value` int, 0·1·2 |
+| `wifi_stability` | `value` int, 1·2 |
+| `apn` | string `apn_name`, `apn_url`, `apn_proxy`, `apn_port`, `apn_user`, `apn_password`, `apn_server`, `apn_mmsc`, `apn_mms_proxy`, `apn_mms_port`, `apn_mcc`, `apn_mnc`, `apn_type`, `apn_mvno_value`. int `apn_auth_type`, `apn_protocol`, `apn_roaming`, `apn_mvno` |
+| `file_download` | string `file_url`, `file_path`, `file_rename_value`. bool `file_rename` |
+| `ota_url` | `value` string |
+| `display` | bool `display_auto_brightness`, `display_auto_rotate`, `display_disable_screen_lock`. int `display_brightness_step`, `display_rotate_degree`, `display_sleep`, `display_policy_control`, `display_navigation_bar`, `display_battery_percentage`, `display_screensaver_mode`. string `display_screensaver_component` |
+| `location` | `location_mode` int |
+| `language` | `language_value` string |
+| `quick_tile` | string `quick_tile_action`, `quick_tile_items`. 항목은 기존 JSON string |
+| `volume` | bool `volume_vibrator`. int `volume_media`, `volume_ringtone`, `volume_notification`, `volume_alarm` |
+| `nfc` | bool `nfc_on`, `nfc_beam` |
+| `launcher` | `launcher_default` string |
+| `keyboard` | bool `keyboard_virtual`. int `keyboard_soft_keyboard_visibility`, `keyboard_notification_control`. string[] `keyboard_default` |
+| `etc` | int `etc_airplane`, `etc_bluetooth`, `etc_touch_mode`. bool `etc_unknown`, `etc_setup_after_reboot`, `etc_bypass_setup_wizard` |
+
+```csharp
+using Android.OS;
+using M3Sdk.Xamarin;
+
+using var sdk = M3Mobile.Create(context);
+var config = ((M3Sdk.Xamarin.M3Sdk)sdk).StartUpConfig;
+using var volume = new Bundle();
+volume.PutInt("volume_media", 4);
+config.SaveStartUpConfig("volume", volume);
+using var notification = new Bundle();
+notification.PutInt("value", 0);
+config.SaveStartUpConfig("wifi_open_noti", notification);
+config.ApplyStartUpConfig();
+```
+
 **직접 Broadcast**
 
 *   **Action**: `com.android.server.startupservice.config`
