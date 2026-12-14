@@ -1583,28 +1583,43 @@ StartUp 설정을 기본값으로 초기화합니다.
 M3Mobile.instance.resetStartUpSetting()
 ```
 
+**직접 Broadcast**
+
+*   **Action**: `com.android.server.startupservice.config`
+*   **Target package**: 지정하지 않음 (implicit broadcast)
+
+| Extra | 타입 | 필수 | 값 |
+|---|---|---|---|
+| `setting` | `String` | O | `option` |
+| `option_reset` | `Boolean` | O | `true` |
+
+설정 요청 직후 `com.android.server.startupservice.config.fin` Broadcast를 추가로 보내야 합니다.
+
+> 단방향 요청입니다. Broadcast 전송은 실제 설정 적용 성공을 보장하지 않습니다. MDM에서 적용 상태를 별도로 확인하세요.
+
 ### StartUp 설정 저장 및 적용
 
-`saveStartUpConfig(setting, extras)` / `applyStartUpConfig()`를 사용합니다. 첫 지원 StartUp 버전은 미확정입니다. 현재는 두 API 모두 `UnsatisfiedVersionException`으로 요청을 거부합니다. 최소 버전 확정 후에도 StartUp이 해당 버전보다 낮거나 조회할 수 없으면 같은 예외를 반환합니다. 이 검사는 strict mode 설정과 관계없이 동작합니다.
+`saveStartUpConfig(setting, extras)` / `applyStartUpConfig()`를 사용합니다. 두 API는 StartUp 6.10.0 이상을 요구합니다. StartUp 버전이 낮거나 조회할 수 없으면 전송 전에 `UnsatisfiedVersionException`이 발생합니다. 이 검사는 strict mode 설정과 관계없이 동작합니다.
 
 저장은 설정 요청을 쌓고, 적용은 StartUp에 저장된 작업을 실행하도록 요청합니다. UI, OEMConfig 또는 다른 SDK 호출자가 저장한 작업도 함께 실행될 수 있습니다. 적용을 반복하면 저장된 목록을 다시 실행합니다. 실제 적용 결과는 단말 설정에서 확인하세요.
+
+설정별 지원 여부와 동작은 단말 모델과 StartUp 버전에 따릅니다. 이 API는 요청을 전달하며 개별 설정의 지원 여부를 검사하지 않습니다.
 
 `setting` 인자가 명령을 결정합니다. 아래 키를 정확한 타입으로 Bundle에 넣으세요. `option_reset=true`를 저장하면 앞서 저장한 새 작업을 지우고 다음 적용 시 전체 초기화를 예약합니다. 초기화 예약 이후 저장한 작업은 다음 적용에서 실행됩니다.
 
 | `setting` | Bundle extras |
 | --- | --- |
-| `setting` | extra |
 | `option` | `option_reset` boolean |
-| `captive_portal` | `value` int, 0·1 |
+| `captive_portal` | `value` int, 0, 1 |
 | `wifi_channel` | `value` String[] |
 | `wifi_country_code` | `value` String |
-| `wifi_freq_band` | `value` int, 0·1·2 |
-| `wifi_open_noti` | `value` int, 0·1 |
+| `wifi_freq_band` | `value` int, 0, 1, 2 |
+| `wifi_open_noti` | `value` int, 0, 1 |
 | `wifi_roam_trigger` | `value` String |
 | `wifi_roam_delta` | `value` String |
 | `wifi_roam_period` | `value` String |
-| `wifi_sleep` | `value` int, 0·1·2 |
-| `wifi_stability` | `value` int, 1·2 |
+| `wifi_sleep` | `value` int, 0, 1, 2 |
+| `wifi_stability` | `value` int, 1, 2 |
 | `apn` | String `apn_name`, `apn_url`, `apn_proxy`, `apn_port`, `apn_user`, `apn_password`, `apn_server`, `apn_mmsc`, `apn_mms_proxy`, `apn_mms_port`, `apn_mcc`, `apn_mnc`, `apn_type`, `apn_mvno_value`. int `apn_auth_type`, `apn_protocol`, `apn_roaming`, `apn_mvno` |
 | `file_download` | String `file_url`, `file_path`, `file_rename_value`. boolean `file_rename` |
 | `ota_url` | `value` String |
@@ -1630,17 +1645,17 @@ sdk.applyStartUpConfig()
 
 **직접 Broadcast**
 
-*   **Action**: `com.android.server.startupservice.config`
-*   **Target package**: 지정하지 않음 (implicit broadcast)
+*   **Action**: `com.android.server.startupservice.config.save`
+*   **Action**: `com.android.server.startupservice.config.apply`
+*   **Target package**: `com.m3.startup`
 
-| Extra | 타입 | 필수 | 값 |
-|---|---|---|---|
-| `setting` | `String` | O | `option` |
-| `option_reset` | `Boolean` | O | `true` |
+아래 요청을 순서대로 대상 패키지 `com.m3.startup`에 전송합니다. 처음 두 요청은 값을 저장합니다. 마지막 요청에서 저장된 설정을 적용합니다.
 
-설정 요청 직후 `com.android.server.startupservice.config.fin` Broadcast를 추가로 보내야 합니다.
-
-> 단방향 요청입니다. Broadcast 전송은 실제 설정 적용 성공을 보장하지 않습니다. MDM에서 적용 상태를 별도로 확인하세요.
+| 순서 | Action | Extra |
+| --- | --- | --- |
+| 1. 미디어 볼륨 저장 | `com.android.server.startupservice.config.save` | `setting` (String) = `volume`, `volume_media` (Int) = `4` |
+| 2. Wi-Fi 알림 설정 저장 | `com.android.server.startupservice.config.save` | `setting` (String) = `wifi_open_noti`, `value` (Int) = `0` |
+| 3. 저장한 설정 일괄 적용 | `com.android.server.startupservice.config.apply` | 없음 |
 
 ---
 

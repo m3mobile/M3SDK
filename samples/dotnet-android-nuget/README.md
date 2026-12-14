@@ -68,6 +68,17 @@ only reports the PC connection mode and cannot confirm storage mounting.
 The API also accepts a result action for a separately registered receiver; these buttons do
 not implement that receiver.
 
+In the StartUp Setting screen, `Save two StartUp settings` saves media volume 4 and open Wi-Fi
+notifications disabled. Check that the actual device values remain unchanged, then use
+`Apply saved StartUp settings` and verify both values. Both buttons require StartUp 6.10.0 or later
+and report only `REQUEST_SENT_UNVERIFIED`. Apply also runs other pending StartUp jobs, so first
+prepare an isolated test job list and restore the original settings after verification.
+
+StartUp 설정 화면에서 `StartUp 설정 두 개 저장`을 누르면 미디어 음량 4와 열린 Wi-Fi 알림 끄기를 저장한다.
+실제 단말 값이 유지되는지 확인한 뒤 `저장한 StartUp 설정 적용`을 눌러 두 값의 적용을 확인한다.
+두 버튼은 StartUp 6.10.0 이상이 필요하며 전송 결과만 표시한다. 적용 시 다른 대기 작업도 실행되므로
+시험용 작업 목록을 먼저 준비하고 검증 후 기존 설정을 복원한다.
+
 The application enables M3 SDK strict mode and shows:
 
 - `SUCCESS` for APIs with a response or observable value.

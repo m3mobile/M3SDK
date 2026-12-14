@@ -8,12 +8,13 @@ namespace M3Sdk.Xamarin.Tests
     public class StartUpConfigApiTests
     {
         [Theory]
-        [InlineData("8.1.2")]
-        [InlineData("8.1.3")]
+        [InlineData("6.10.0-a1")]
+        [InlineData("6.10.0")]
+        [InlineData("6.10.1")]
         public void SaveAndApplySendOnlyTheirTargetedActions(string installedVersion)
         {
             var context = new Context(installedVersion);
-            var api = new StartUpConfigApi(context, new M3SdkGuard(context), "8.1.2");
+            var api = new StartUpConfigApi(context, new M3SdkGuard(context));
             var extras = new Bundle();
             extras.PutString("setting", "option");
             extras.PutInt("volume_media", 4);
@@ -41,22 +42,11 @@ namespace M3Sdk.Xamarin.Tests
         }
 
         [Theory]
-        [InlineData("8.1.1")]
+        [InlineData("6.9.1")]
         [InlineData(null)]
         public void BothCallsRejectOlderOrMissingStartUpEvenWithoutStrictMode(string installedVersion)
         {
             var context = new Context(installedVersion);
-            var api = new StartUpConfigApi(context, new M3SdkGuard(context), "8.1.2");
-
-            Assert.Throws<UnsatisfiedVersionException>(() => api.SaveStartUpConfig("volume", new Bundle()));
-            Assert.Throws<UnsatisfiedVersionException>(() => api.ApplyStartUpConfig());
-            Assert.Empty(context.Broadcasts);
-        }
-
-        [Fact]
-        public void BothCallsRejectUntilTheReleaseMinimumIsConfirmed()
-        {
-            var context = new Context("8.1.3");
             var api = new StartUpConfigApi(context, new M3SdkGuard(context));
 
             Assert.Throws<UnsatisfiedVersionException>(() => api.SaveStartUpConfig("volume", new Bundle()));

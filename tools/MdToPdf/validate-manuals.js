@@ -305,6 +305,8 @@ function sdkActionContract(repoRoot = REPO_ROOT) {
   const kotlinRequests = new Set([
     requiredConstant(kotlin.startUpRequest, "SYSTEM", KOTLIN_ACTION_SOURCES.startUpRequest),
     requiredConstant(kotlin.startUpRequest, "CONFIG", KOTLIN_ACTION_SOURCES.startUpRequest),
+    requiredConstant(kotlin.startUpRequest, "CONFIG_SAVE", KOTLIN_ACTION_SOURCES.startUpRequest),
+    requiredConstant(kotlin.startUpRequest, "CONFIG_APPLY", KOTLIN_ACTION_SOURCES.startUpRequest),
     requiredConstant(kotlin.scanEmulRequest, "START_SCAN", KOTLIN_ACTION_SOURCES.scanEmulRequest),
     requiredConstant(kotlin.scanEmulRequest, "STOP_SCAN", KOTLIN_ACTION_SOURCES.scanEmulRequest),
     requiredConstant(
@@ -350,6 +352,8 @@ function sdkActionContract(repoRoot = REPO_ROOT) {
   const csharpRequests = new Set([
     "RequestSystem",
     "RequestConfig",
+    "RequestConfigSave",
+    "RequestConfigApply",
     "StartScan",
     "StopScan",
     "GetScannerModule",

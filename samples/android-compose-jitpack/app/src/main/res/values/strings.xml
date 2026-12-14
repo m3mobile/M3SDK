@@ -123,5 +123,6 @@
     <string name="enable">Enable</string>
     <string name="disable">Disable</string>
     <string name="not_run">Not run</string>
-    <string name="save_and_apply_startup">Save and apply StartUp settings</string>
+    <string name="save_startup_configs">Save two StartUp settings</string>
+    <string name="apply_startup_configs">Apply saved StartUp settings</string>
 </resources>

@@ -8,8 +8,7 @@ namespace M3Sdk.Xamarin.Startup
     /// <summary>Saves and applies StartUp configuration requests.</summary>
     public sealed class StartUpConfigApi
     {
-        // Fill in when the first StartUp release supporting both actions is confirmed.
-        private const string MinimumVersion = "";
+        private const string MinimumVersion = "6.10.0";
         private readonly Context _context;
         private readonly M3SdkGuard _guard;
         private readonly string _minimumVersion;

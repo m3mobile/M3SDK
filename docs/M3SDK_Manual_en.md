@@ -1585,35 +1585,50 @@ Resets the StartUp settings to their default values.
 M3Mobile.instance.resetStartUpSetting()
 ```
 
+**Direct Broadcast**
+
+*   **Action**: `com.android.server.startupservice.config`
+*   **Target package**: Not set (implicit broadcast)
+
+| Extra | Type | Required | Value |
+|---|---|---|---|
+| `setting` | `String` | O | `option` |
+| `option_reset` | `Boolean` | O | `true` |
+
+Immediately after the setting request, send an additional `com.android.server.startupservice.config.fin` broadcast.
+
+> This is a one-way request. Sending the broadcast does not guarantee that the setting was applied. Verify the resulting state separately in the MDM.
+
 ### Save and apply StartUp configuration
 
-Use `saveStartUpConfig(setting, extras)` / `applyStartUpConfig()`. The first supported StartUp version is pending. Both APIs currently reject requests with `UnsatisfiedVersionException`. Once the minimum is confirmed, the same exception will reject older versions and failed version lookups. This check runs regardless of strict mode.
+Use `saveStartUpConfig(setting, extras)` / `applyStartUpConfig()`. Both APIs require StartUp 6.10.0 or later. They throw `UnsatisfiedVersionException` before sending a request if the installed version is older or cannot be read. This check runs regardless of strict mode.
 
 Save queues configuration requests. Apply asks StartUp to execute its saved operations, including work saved from the UI, OEMConfig, or another SDK caller. Applying again reruns the saved list. Verify the applied values in the device settings.
+
+Supported settings and behavior depend on the device model and StartUp version. These APIs forward the typed request and do not validate whether each setting is supported.
 
 The `setting` argument selects the command. Use the exact Bundle keys and types below. Saving `option_reset=true` clears earlier saved requests and schedules a full reset on the next apply. Requests saved after scheduling the reset run on that apply.
 
 | `setting` | Bundle extras |
 | --- | --- |
-| `setting` | extra |
 | `option` | `option_reset` boolean |
-| `captive_portal` | `value` int, 0·1 |
+| `captive_portal` | `value` int, 0, 1 |
 | `wifi_channel` | `value` String[] |
 | `wifi_country_code` | `value` String |
-| `wifi_freq_band` | `value` int, 0·1·2 |
-| `wifi_open_noti` | `value` int, 0·1 |
+| `wifi_freq_band` | `value` int, 0, 1, 2 |
+| `wifi_open_noti` | `value` int, 0, 1 |
 | `wifi_roam_trigger` | `value` String |
 | `wifi_roam_delta` | `value` String |
 | `wifi_roam_period` | `value` String |
-| `wifi_sleep` | `value` int, 0·1·2 |
-| `wifi_stability` | `value` int, 1·2 |
+| `wifi_sleep` | `value` int, 0, 1, 2 |
+| `wifi_stability` | `value` int, 1, 2 |
 | `apn` | String `apn_name`, `apn_url`, `apn_proxy`, `apn_port`, `apn_user`, `apn_password`, `apn_server`, `apn_mmsc`, `apn_mms_proxy`, `apn_mms_port`, `apn_mcc`, `apn_mnc`, `apn_type`, `apn_mvno_value`. int `apn_auth_type`, `apn_protocol`, `apn_roaming`, `apn_mvno` |
 | `file_download` | String `file_url`, `file_path`, `file_rename_value`. boolean `file_rename` |
 | `ota_url` | `value` String |
 | `display` | boolean `display_auto_brightness`, `display_auto_rotate`, `display_disable_screen_lock`. int `display_brightness_step`, `display_rotate_degree`, `display_sleep`, `display_policy_control`, `display_navigation_bar`, `display_battery_percentage`, `display_screensaver_mode`. String `display_screensaver_component` |
 | `location` | `location_mode` int |
 | `language` | `language_value` String |
-| `quick_tile` | String `quick_tile_action`, `quick_tile_items`. 항목은 기존 JSON String |
+| `quick_tile` | String `quick_tile_action`, `quick_tile_items`. Items use the existing JSON String format |
 | `volume` | boolean `volume_vibrator`. int `volume_media`, `volume_ringtone`, `volume_notification`, `volume_alarm` |
 | `nfc` | boolean `nfc_on`, `nfc_beam` |
 | `launcher` | `launcher_default` String |
@@ -1632,17 +1647,17 @@ sdk.applyStartUpConfig()
 
 **Direct Broadcast**
 
-*   **Action**: `com.android.server.startupservice.config`
-*   **Target package**: Not set (implicit broadcast)
+*   **Action**: `com.android.server.startupservice.config.save`
+*   **Action**: `com.android.server.startupservice.config.apply`
+*   **Target package**: `com.m3.startup`
 
-| Extra | Type | Required | Value |
-|---|---|---|---|
-| `setting` | `String` | O | `option` |
-| `option_reset` | `Boolean` | O | `true` |
+Send these requests in order to the target package `com.m3.startup`. The first two requests save values. The last request applies the saved configuration.
 
-Immediately after the setting request, send an additional `com.android.server.startupservice.config.fin` broadcast.
-
-> This is a one-way request. Sending the broadcast does not guarantee that the setting was applied. Verify the resulting state separately in the MDM.
+| Step | Action | Extras |
+| --- | --- | --- |
+| 1. Save media volume | `com.android.server.startupservice.config.save` | `setting` (String) = `volume`, `volume_media` (Int) = `4` |
+| 2. Save Wi-Fi notification setting | `com.android.server.startupservice.config.save` | `setting` (String) = `wifi_open_noti`, `value` (Int) = `0` |
+| 3. Apply saved settings once | `com.android.server.startupservice.config.apply` | None |
 
 
 

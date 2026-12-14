@@ -123,5 +123,6 @@
     <string name="enable">활성화</string>
     <string name="disable">비활성화</string>
     <string name="not_run">실행하지 않음</string>
-    <string name="save_and_apply_startup">StartUp 설정 저장 후 적용</string>
+    <string name="save_startup_configs">StartUp 설정 두 개 저장</string>
+    <string name="apply_startup_configs">저장한 StartUp 설정 적용</string>
 </resources>

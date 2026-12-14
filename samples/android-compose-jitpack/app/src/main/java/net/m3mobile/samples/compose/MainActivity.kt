@@ -485,13 +485,17 @@ internal fun CategoryScreen(category: SampleCategory) {
                 Text(stringResource(R.string.reset_startup))
             }
             SdkActionButton(onClick = {
-                oneWay("startupSetting", "saveStartUpConfig x2 / applyStartUpConfig") {
+                oneWay("startupSetting", "saveStartUpConfig x2") {
                     sdk.saveStartUpConfig("volume", Bundle().apply { putInt("volume_media", 4) })
                     sdk.saveStartUpConfig("wifi_open_noti", Bundle().apply { putInt("value", 0) })
-                    sdk.applyStartUpConfig()
                 }
             }) {
-                Text(stringResource(R.string.save_and_apply_startup))
+                Text(stringResource(R.string.save_startup_configs))
+            }
+            SdkActionButton(onClick = {
+                oneWay("startupSetting", "applyStartUpConfig") { sdk.applyStartUpConfig() }
+            }) {
+                Text(stringResource(R.string.apply_startup_configs))
             }
         }
 

@@ -25,8 +25,8 @@ class StartUpConfigApiTest {
 
     @Test
     fun saveSendsOnlyTargetedSaveAndPreservesExtraTypesAtMinimumVersion() {
-        installStartUp("8.1.2")
-        val api = StartUpConfigApiImpl(context, minimumVersion = "8.1.2")
+        installStartUp("6.10.0")
+        val api = StartUpConfigApiImpl(context)
         val extras = Bundle().apply {
             putString("setting", "option")
             putInt("volume_media", 4)
@@ -50,8 +50,8 @@ class StartUpConfigApiTest {
 
     @Test
     fun applySendsOnlyTargetedApplyWithoutExtrasAboveMinimumVersion() {
-        installStartUp("8.1.3")
-        val api = StartUpConfigApiImpl(context, minimumVersion = "8.1.2")
+        installStartUp("6.10.1")
+        val api = StartUpConfigApiImpl(context)
 
         api.applyStartUpConfig()
 
@@ -63,24 +63,28 @@ class StartUpConfigApiTest {
 
     @Test
     fun rejectsOlderAndMissingStartUpWithoutBroadcasting() {
-        val api = StartUpConfigApiImpl(context, minimumVersion = "8.1.2")
+        val api = StartUpConfigApiImpl(context)
         assertThrows(UnsatisfiedVersionException::class.java) { api.applyStartUpConfig() }
         assertThrows(UnsatisfiedVersionException::class.java) { api.saveStartUpConfig("volume", Bundle()) }
 
-        installStartUp("8.1.1")
+        installStartUp("6.9.1")
         assertThrows(UnsatisfiedVersionException::class.java) { api.applyStartUpConfig() }
         assertThrows(UnsatisfiedVersionException::class.java) { api.saveStartUpConfig("volume", Bundle()) }
         assertTrue(broadcasts.isEmpty())
     }
 
     @Test
-    fun rejectsBothRequestsWhileReleaseMinimumIsPending() {
-        installStartUp("8.1.3")
+    fun alphaBuildOfMinimumVersionSendsBothRequests() {
+        installStartUp("6.10.0-a1")
         val api = StartUpConfigApiImpl(context)
 
-        assertThrows(UnsatisfiedVersionException::class.java) { api.saveStartUpConfig("volume", Bundle()) }
-        assertThrows(UnsatisfiedVersionException::class.java) { api.applyStartUpConfig() }
-        assertTrue(broadcasts.isEmpty())
+        api.saveStartUpConfig("volume", Bundle().apply { putInt("volume_media", 4) })
+        api.applyStartUpConfig()
+
+        assertEquals(listOf(
+            "com.android.server.startupservice.config.save",
+            "com.android.server.startupservice.config.apply",
+        ), broadcasts.map { it.action })
     }
 
     @Test
