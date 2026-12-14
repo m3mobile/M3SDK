@@ -11,6 +11,14 @@ on:
         description: Successful manual Verify SDK Candidate run
         required: true
         type: string
+      recovery_of:
+        description: Failed production Deployment that published only the tag
+        required: false
+        type: string
+      recovery_tag_object:
+        description: Exact annotated tag object SHA observed after the failed Deployment
+        required: false
+        type: string
       dry_run:
         description: Gate and prepare only, without publication
         default: true
@@ -31,6 +39,8 @@ permissions:
 
 env:
   RELEASE_MODE: ${{ inputs.rehearsal && 'rehearsal' || (inputs.dry_run && 'dry-run' || 'publish') }}
+  RECOVERY_OF: ${{ inputs.recovery_of }}
+  RECOVERY_TAG_OBJECT: ${{ inputs.recovery_tag_object }}
 
 concurrency:
   group: sdk-release-${{ inputs.rehearsal && 'rehearsal' || 'production' }}-${{ inputs.tag_name }}
@@ -82,6 +92,7 @@ jobs:
   prepare:
     outputs:
       artifact_id: ${{ steps.upload.outputs.artifact-id }}
+      original_artifact_id: ${{ steps.original.outputs.artifact_id }}
     needs: gate
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -113,6 +124,24 @@ jobs:
           ref: ${{ needs.gate.outputs.source_sha }}
           fetch-depth: 0
           path: release-source
+      - name: Locate the original release plan in the failed Deployment
+        if: inputs.recovery_of != ''
+        id: original
+        run: |
+          [[ "$RECOVERY_OF" =~ ^[1-9][0-9]*$ ]]
+          attempt=$(gh api "repos/$GH_REPO/actions/runs/$RECOVERY_OF" --jq .run_attempt)
+          artifact=$(gh api --method GET "repos/$GH_REPO/actions/runs/$RECOVERY_OF/artifacts" \
+            -f name="release-plan-$attempt" --jq 'select(.total_count == 1) | .artifacts[] | select(.expired == false) | .id')
+          [[ "$artifact" =~ ^[1-9][0-9]*$ ]]
+          echo "artifact_id=$artifact" >> "$GITHUB_OUTPUT"
+      - uses: actions/download-artifact@v4
+        if: inputs.recovery_of != ''
+        with:
+          github-token: ${{ github.token }}
+          run-id: ${{ inputs.recovery_of }}
+          artifact-ids: ${{ steps.original.outputs.artifact_id }}
+          merge-multiple: true
+          path: build/original-plan
       - name: Prepare exact documentation commit, bundle and publication plan without writing remotely
         run: python tools/workflow/release_flow.py prepare
       - uses: actions/upload-artifact@v4
@@ -158,6 +187,14 @@ jobs:
           artifact-ids: ${{ needs.prepare.outputs.artifact_id }}
           merge-multiple: true
           path: build/plan
+      - uses: actions/download-artifact@v4
+        if: inputs.recovery_of != ''
+        with:
+          github-token: ${{ github.token }}
+          run-id: ${{ inputs.recovery_of }}
+          artifact-ids: ${{ needs.prepare.outputs.original_artifact_id }}
+          merge-multiple: true
+          path: build/original-plan
       - name: Restore exact prepared commit and recheck candidate before any publication
         id: identity
         run: |
@@ -166,6 +203,7 @@ jobs:
           python tools/workflow/release_flow.py check
           echo "release_sha=$(git -C release-source rev-parse HEAD)" >> "$GITHUB_OUTPUT"
       - name: Publish prepared tag without rebuilding packages
+        if: inputs.recovery_of == ''
         run: |
           git fetch build/plan/release.bundle HEAD
           git -c user.name='github-actions[bot]' -c user.email='github-actions[bot]@users.noreply.github.com' tag -a "$VERSION" "${{ steps.identity.outputs.release_sha }}" -m "Release $VERSION"
