@@ -183,6 +183,16 @@ namespace M3Sdk.Xamarin.Internal
                 "Supported models are: " + string.Join(", ", supportedModels) + ".");
         }
 
+        internal void AssertStartUpConfigVersion(string methodName, string requiredVersion)
+        {
+            if (string.IsNullOrEmpty(requiredVersion))
+                throw new UnsatisfiedVersionException(
+                    methodName + " requires a confirmed minimum StartUp version.");
+
+            AssertAppVersion(methodName, Constants.StartUp.AppName, Constants.StartUp.PackageName,
+                requiredVersion, true);
+        }
+
         private void AssertAppVersion(string methodName, string appName, string packageName, string requiredVersion)
         {
             AssertAppVersion(methodName, appName, packageName, requiredVersion, false);

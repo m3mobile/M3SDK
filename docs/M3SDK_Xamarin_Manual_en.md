@@ -2222,6 +2222,71 @@ Immediately after the setting request, send an additional `com.android.server.st
 
 > This is a one-way request. Sending the broadcast does not guarantee that the setting was applied. Verify the resulting state separately in the MDM.
 
+### Save and apply StartUp configuration
+
+Use `SaveStartUpConfig(setting, extras)` / `ApplyStartUpConfig()`. Both APIs require StartUp 6.10.0 or later. They throw `UnsatisfiedVersionException` before sending a request if the installed version is older or cannot be read. This check runs regardless of strict mode.
+
+Save queues configuration requests. Apply asks StartUp to execute its saved operations, including work saved from the UI, OEMConfig, or another SDK caller. Applying again reruns the saved list. Verify the applied values in the device settings.
+
+Supported settings and behavior depend on the device model and StartUp version. These APIs forward the typed request and do not validate whether each setting is supported.
+
+The `setting` argument selects the command. Use the exact Bundle keys and types below. Saving `option_reset=true` clears earlier saved requests and schedules a full reset on the next apply. Requests saved after scheduling the reset run on that apply.
+
+| `setting` | Bundle extras |
+| --- | --- |
+| `option` | `option_reset` bool |
+| `captive_portal` | `value` int, 0, 1 |
+| `wifi_channel` | `value` string[] |
+| `wifi_country_code` | `value` string |
+| `wifi_freq_band` | `value` int, 0, 1, 2 |
+| `wifi_open_noti` | `value` int, 0, 1 |
+| `wifi_roam_trigger` | `value` string |
+| `wifi_roam_delta` | `value` string |
+| `wifi_roam_period` | `value` string |
+| `wifi_sleep` | `value` int, 0, 1, 2 |
+| `wifi_stability` | `value` int, 1, 2 |
+| `apn` | string `apn_name`, `apn_url`, `apn_proxy`, `apn_port`, `apn_user`, `apn_password`, `apn_server`, `apn_mmsc`, `apn_mms_proxy`, `apn_mms_port`, `apn_mcc`, `apn_mnc`, `apn_type`, `apn_mvno_value`. int `apn_auth_type`, `apn_protocol`, `apn_roaming`, `apn_mvno` |
+| `file_download` | string `file_url`, `file_path`, `file_rename_value`. bool `file_rename` |
+| `ota_url` | `value` string |
+| `display` | bool `display_auto_brightness`, `display_auto_rotate`, `display_disable_screen_lock`. int `display_brightness_step`, `display_rotate_degree`, `display_sleep`, `display_policy_control`, `display_navigation_bar`, `display_battery_percentage`, `display_screensaver_mode`. string `display_screensaver_component` |
+| `location` | `location_mode` int |
+| `language` | `language_value` string |
+| `quick_tile` | string `quick_tile_action`, `quick_tile_items`. 항목은 기존 JSON string |
+| `volume` | bool `volume_vibrator`. int `volume_media`, `volume_ringtone`, `volume_notification`, `volume_alarm` |
+| `nfc` | bool `nfc_on`, `nfc_beam` |
+| `launcher` | `launcher_default` string |
+| `keyboard` | bool `keyboard_virtual`. int `keyboard_soft_keyboard_visibility`, `keyboard_notification_control`. string[] `keyboard_default` |
+| `etc` | int `etc_airplane`, `etc_bluetooth`, `etc_touch_mode`. bool `etc_unknown`, `etc_setup_after_reboot`, `etc_bypass_setup_wizard` |
+
+```csharp
+using Android.OS;
+using M3Sdk.Xamarin;
+
+using var sdk = M3Mobile.Create(context);
+var config = ((M3Sdk.Xamarin.M3Sdk)sdk).StartUpConfig;
+using var volume = new Bundle();
+volume.PutInt("volume_media", 4);
+config.SaveStartUpConfig("volume", volume);
+using var notification = new Bundle();
+notification.PutInt("value", 0);
+config.SaveStartUpConfig("wifi_open_noti", notification);
+config.ApplyStartUpConfig();
+```
+
+**Direct Broadcast**
+
+*   **Action**: `com.android.server.startupservice.config.save`
+*   **Action**: `com.android.server.startupservice.config.apply`
+*   **Target package**: `com.m3.startup`
+
+Send these requests in order to the target package `com.m3.startup`. The first two requests save values. The last request applies the saved configuration.
+
+| Step | Action | Extras |
+| --- | --- | --- |
+| 1. Save media volume | `com.android.server.startupservice.config.save` | `setting` (String) = `volume`, `volume_media` (Int) = `4` |
+| 2. Save Wi-Fi notification setting | `com.android.server.startupservice.config.save` | `setting` (String) = `wifi_open_noti`, `value` (Int) = `0` |
+| 3. Apply saved settings once | `com.android.server.startupservice.config.apply` | None |
+
 ---
 
 ### OTA Update (Broadcast)

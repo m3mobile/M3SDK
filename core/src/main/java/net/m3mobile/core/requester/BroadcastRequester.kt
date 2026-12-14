@@ -15,13 +15,14 @@ import net.m3mobile.core.InternalM3Api
 public abstract class BroadcastRequester {
 
     protected abstract val requestAction: String
+    protected open val targetPackage: String? = null
     protected open val typeKey: String = ""
     protected open val typeValue: String = ""
     protected open val extras: Bundle = bundleOf()
     protected abstract val context: Context
 
     protected fun runBroadcast() {
-        val intent = Intent(requestAction)
+        val intent = Intent(requestAction).setPackage(targetPackage)
 
         if (!extras.isEmpty)
             intent.putExtras(extras)

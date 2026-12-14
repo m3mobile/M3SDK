@@ -14,6 +14,10 @@
   </ItemGroup>
 
   <ItemGroup>
+    <Compile Include="../M3Mobile.M3Sdk.Xamarin/Internal/BroadcastRequester.cs" Link="Sdk/BroadcastRequester.cs" />
+    <Compile Include="../M3Mobile.M3Sdk.Xamarin/Internal/M3SdkGuard.cs" Link="Sdk/M3SdkGuard.cs" />
+    <Compile Include="../M3Mobile.M3Sdk.Xamarin/M3SdkAbstractions.cs" Link="Sdk/M3SdkAbstractions.cs" />
+    <Compile Include="../M3Mobile.M3Sdk.Xamarin/Startup/StartUpConfigApi.cs" Link="Sdk/StartUpConfigApi.cs" />
     <Compile Include="..\M3Mobile.M3Sdk.Xamarin\AppCenter\AppCenterBroadcastRequest.cs" Link="Sdk\AppCenterBroadcastRequest.cs" />
     <Compile Include="..\M3Mobile.M3Sdk.Xamarin\AppCenter\AppCenterPasswordPolicy.cs" Link="Sdk\AppCenterPasswordPolicy.cs" />
     <Compile Include="..\M3Mobile.M3Sdk.Xamarin\Internal\DeviceModel.cs" Link="Sdk\DeviceModel.cs" />

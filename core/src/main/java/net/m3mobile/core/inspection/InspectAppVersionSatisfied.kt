@@ -1,5 +1,6 @@
 package net.m3mobile.core.inspection
 
+import android.content.Context
 import android.content.pm.PackageManager
 import android.os.Build
 import net.m3mobile.core.InternalM3Api
@@ -39,7 +40,20 @@ public abstract class InspectAppVersionSatisfied<T: MethodMapSource, U: MethodMa
         val overrides = modelVersionMap[methodKey]
         val effectiveVersion = overrides?.get(currentDeviceModel.name) ?: defaultVersion
 
-        val currentAppVersion = getAppVersionName() ?: throw UnsatisfiedVersionException(
+        assertRequiredVersion(methodName, effectiveVersion)
+    }
+
+    protected fun assertRequiredVersion(
+        methodName: String,
+        effectiveVersion: String,
+        context: Context? = null,
+    ) {
+        if (effectiveVersion.isEmpty()) {
+            throw UnsatisfiedVersionException(
+                "$methodName requires a confirmed minimum $appName version."
+            )
+        }
+        val currentAppVersion = getAppVersionName(context ?: appContext) ?: throw UnsatisfiedVersionException(
             methodName,
             appName,
             effectiveVersion
@@ -54,9 +68,9 @@ public abstract class InspectAppVersionSatisfied<T: MethodMapSource, U: MethodMa
             )
     }
 
-    private fun getAppVersionName(): String? {
+    private fun getAppVersionName(context: Context): String? {
         return try {
-            val packageManager = appContext.packageManager
+            val packageManager = context.packageManager
 
             val packageInfo = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                 packageManager.getPackageInfo(
@@ -70,6 +84,8 @@ public abstract class InspectAppVersionSatisfied<T: MethodMapSource, U: MethodMa
 
             packageInfo.versionName
         } catch (_: PackageManager.NameNotFoundException) {
+            null
+        } catch (_: SecurityException) {
             null
         }
     }
@@ -94,5 +110,6 @@ public abstract class InspectAppVersionSatisfied<T: MethodMapSource, U: MethodMa
         return this.substringBefore('-')
             .split('.')
             .map { it.toIntOrNull() ?: 0 }
+            .let { parts -> List(3) { index -> parts.getOrElse(index) { 0 } } }
     }
 }

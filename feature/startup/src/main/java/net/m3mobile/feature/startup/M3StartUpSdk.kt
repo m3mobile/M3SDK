@@ -7,6 +7,8 @@ import net.m3mobile.feature.startup.api.StartUpAirplaneModeApi
 import net.m3mobile.feature.startup.api.StartUpAirplaneModeApiImpl
 import net.m3mobile.feature.startup.api.StartUpAppApi
 import net.m3mobile.feature.startup.api.StartUpAppApiImpl
+import net.m3mobile.feature.startup.api.StartUpConfigApi
+import net.m3mobile.feature.startup.api.StartUpConfigApiImpl
 import net.m3mobile.feature.startup.api.StartUpDeviceApi
 import net.m3mobile.feature.startup.api.StartUpDeviceApiImpl
 import net.m3mobile.feature.startup.api.StartUpLanguageApi
@@ -42,6 +44,7 @@ public interface M3StartUpSdk :
     StartUpNetworkApi,
     StartUpQuickTileApi,
     StartUpSettingApi,
+    StartUpConfigApi,
     StartUpLanguageApi
 
 @InternalM3Api
@@ -60,5 +63,6 @@ public class M3StartUpSdkImpl(context: Context) : M3StartUpSdk,
         StartUpDeviceApi by ApiProxyFactory.create<StartUpDeviceApi>(StartUpDeviceApiImpl(context)),
         StartUpNetworkApi by ApiProxyFactory.create<StartUpNetworkApi>(StartUpNetworkApiImpl(context)),
         StartUpQuickTileApi by ApiProxyFactory.create<StartUpQuickTileApi>(StartUpQuickTileApiImpl(context)),
+        StartUpConfigApi by StartUpConfigApiImpl(context),
         StartUpSettingApi by ApiProxyFactory.create<StartUpSettingApi>(StartUpSettingApiImpl(context)),
         StartUpLanguageApi by ApiProxyFactory.create<StartUpLanguageApi>(StartUpLanguageApiImpl(context))

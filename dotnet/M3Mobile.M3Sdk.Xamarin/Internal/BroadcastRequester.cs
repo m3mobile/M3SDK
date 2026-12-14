@@ -14,6 +14,8 @@ namespace M3Sdk.Xamarin.Internal
 
         protected abstract string RequestAction { get; }
 
+        protected virtual string TargetPackage => null;
+
         protected virtual string TypeKey
         {
             get { return string.Empty; }
@@ -40,6 +42,8 @@ namespace M3Sdk.Xamarin.Internal
         protected void RunBroadcast()
         {
             var intent = new Intent(RequestAction);
+            if (TargetPackage != null)
+                intent.SetPackage(TargetPackage);
 
             var extras = CreateExtras();
 

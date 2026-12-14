@@ -14,6 +14,8 @@ namespace M3Sdk.Xamarin.Internal
 
             internal const string RequestSystem = "com.android.server.startupservice.system";
             internal const string RequestConfig = "com.android.server.startupservice.config";
+            internal const string RequestConfigSave = "com.android.server.startupservice.config.save";
+            internal const string RequestConfigApply = "com.android.server.startupservice.config.apply";
             internal const string RequestConfigFinish = "com.android.server.startupservice.config.fin";
             internal const string ResponseSystem = "com.android.server.startupservice.system.response";
 

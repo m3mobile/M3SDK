@@ -5,6 +5,7 @@ import android.content.Context
 import android.content.pm.PackageManager
 import android.nfc.NfcAdapter
 import android.os.Build
+import android.os.Bundle
 import android.provider.Settings
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -482,6 +483,19 @@ internal fun CategoryScreen(category: SampleCategory) {
         SampleCard(SampleCategory.STARTUP_SETTING, category, stringResource(R.string.startup_setting), results["startupSetting"]) {
             SdkActionButton(onClick = { oneWay("startupSetting", "resetStartUpSetting") { sdk.resetStartUpSetting() } }) {
                 Text(stringResource(R.string.reset_startup))
+            }
+            SdkActionButton(onClick = {
+                oneWay("startupSetting", "saveStartUpConfig x2") {
+                    sdk.saveStartUpConfig("volume", Bundle().apply { putInt("volume_media", 4) })
+                    sdk.saveStartUpConfig("wifi_open_noti", Bundle().apply { putInt("value", 0) })
+                }
+            }) {
+                Text(stringResource(R.string.save_startup_configs))
+            }
+            SdkActionButton(onClick = {
+                oneWay("startupSetting", "applyStartUpConfig") { sdk.applyStartUpConfig() }
+            }) {
+                Text(stringResource(R.string.apply_startup_configs))
             }
         }
 
