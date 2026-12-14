@@ -1,8 +1,8 @@
 # M3 SDK 매뉴얼
 
-**매뉴얼 버전: 2.4.1 · 대상 SDK 버전: 2.4.1**
+**매뉴얼 버전: 2.5.0 · 대상 SDK 버전: 2.5.0**
 
-PDF 다운로드: [M3SDK_Manual_kr_v2.4.1.pdf](https://github.com/m3mobile/M3SDK/releases/download/2.4.1/M3SDK_Manual_kr_v2.4.1.pdf)
+PDF 다운로드: [M3SDK_Manual_kr_v2.5.0.pdf](https://github.com/m3mobile/M3SDK/releases/download/2.5.0/M3SDK_Manual_kr_v2.5.0.pdf)
 
 M3 SDK는 M3 Mobile 장치를 구성하고 제어하기 위한 API 모음을 제공합니다.
 
@@ -145,14 +145,14 @@ dependencyResolutionManagement {
 ```kotlin
 // Kotlin
 dependencies {
-    implementation("com.github.m3mobile:M3SDK:2.4.1")
+    implementation("com.github.m3mobile:M3SDK:2.5.0")
 }
 ```
 
 ```groovy
 // Groovy
 dependencies {
-    implementation "com.github.m3mobile:M3SDK:2.4.1"
+    implementation "com.github.m3mobile:M3SDK:2.5.0"
 }
 ```
 
