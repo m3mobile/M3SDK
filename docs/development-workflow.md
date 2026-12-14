@@ -55,7 +55,8 @@ Kotlin 후보 모드는 지정한 파일 저장소에서 `sdk` 모듈을 소비�
 - `sdk-release` environment는 develop만 허용하고 `NUGET_API_KEY`를 등록한다. required reviewers는 두지 않는다. NuGet 게시 job이 이 environment를 사용하며, 같은 run의 최종 공개는 게시 성공에 의존한다. 별도의 승인 job을 만들지 않는다. 환경 접근은 아래 preflight로 확인한다.
 - Windows runner에는 클래식 Xamarin.Android MSBuild targets, Android API 24, .NET 9/10과 Android workload가 필요하다. 없으면 명확히 실패한다. 자체 runner를 쓸 때는 PR 코드와 배포 자격 증명을 같은 신뢰 경계에 두지 않는다.
 - Actions artifact 기본 보존기간 안에 후보를 검증·배포·완료한다. 장기 보관이 필요하면 증거와 후보 파일을 별도로 보존한다.
-- 태그/NuGet 일부만 게시된 실패는 로그로 게시 범위를 확인한다. 태그 재지정·기존 버전 덮어쓰기는 하지 않는다. 수정이 필요하면 새 버전 후보부터 다시 검증한다.
+- 태그 게시가 성공하고 NuGet 게시 단계에서 실패했다면, 원래 `Deployment`의 실행 ID를 `recovery_of`에, 실패 직후 확인한 태그 객체 SHA를 `recovery_tag_object`에 지정한다. 태그 객체 SHA는 `git ls-remote origin refs/tags/VERSION`으로 조회한다. 같은 `tag_name`과 `candidate_run_id`로 `dry_run=true`를 먼저 실행한다. 원래 배포 계획, 태그 객체와 대상 커밋, 후보 파일 해시가 일치하고 NuGet 버전과 GitHub Release(초안 포함)가 모두 비어 있어야 재개할 수 있다.
+- 복구 사전 검사가 통과하면 같은 입력에 `dry_run=false`를 지정한다. 기존 태그를 유지한 채 원래 후보의 nupkg를 게시한다. 공개 샘플 검증과 Release 공개는 새 복구 실행에서 이어진다. 후보 파일을 수정해야 하면 새 버전으로 검증한다.
 - 게시 후 일시적인 다운로드 장애만 발생한 경우에는 원래 배포 실행의 실패한 검증 job만 재실행할 수 있다. 태그/패키지를 이미 게시한 publish job 전체를 다시 실행하지 않는다. finalize도 같은 원래 배포 실행에서 재실행한다. publish를 재실행하면 기존 tag 충돌로 중단한다.
 - GitHub Packages alpha의 Xamarin 경로는 같은 실행에서 검증한 후보 nupkg를 재사용한다. GitHub Packages alpha는 개발용이며 정식 배포 완료의 근거가 아니다. 정식 JitPack/NuGet 배포는 위 절차를 따른다.
 

@@ -1,15 +1,20 @@
 """Release transport, production/rehearsal separation, and same-run failure gates."""
 import copy
+import json
 import os
 import shutil
 import subprocess
 import tempfile
 import unittest
+import urllib.error
 import zipfile
 from pathlib import Path
+from unittest.mock import patch
 from artifacts import candidate_record, manifest, read_json
-from release_flow import (check_plan, command, completion_allowed, digest_record,
-                          finish, marker, prepare, verified_candidate)
+from release_flow import (check_plan, check_recovery_plan, command, completion_allowed,
+                          digest_record, finish, marker, nuget_collision_check, prepare, prepare_recovery,
+                          verify_annotated_tag, verify_original_publish_failure,
+                          verified_candidate, verify_recovery_absence)
 
 
 class ReleaseFlowTests(unittest.TestCase):
@@ -185,6 +190,160 @@ class ReleaseFlowTests(unittest.TestCase):
                 finish(plan, record, invalid, release, self.ctx, self.needs, plan['release_sha'])
         with self.assertRaises(ValueError):
             finish(plan, record, run, release, self.ctx, self.needs, 'b' * 40)
+
+    def recovery_run(self, run_id='900', attempt=1, conclusion='failure'):
+        return dict(id=int(run_id), run_attempt=attempt, head_sha=self.ctx['workflow_sha'],
+                    head_branch='develop', path='.github/workflows/deployment.yml',
+                    event='workflow_dispatch', status='completed', conclusion=conclusion,
+                    repository=dict(full_name=self.ctx['repository']),
+                    head_repository=dict(full_name=self.ctx['repository']))
+
+    def recovery_jobs(self, nuget='failure', tag='success', draft='skipped'):
+        steps = [
+            dict(name='Publish prepared tag without rebuilding packages', conclusion=tag),
+            dict(name='Publish the tested NuGet file', conclusion=nuget),
+            dict(name='Create a new draft and bind its actual ID to this run', conclusion=draft),
+        ]
+        return [dict(name='publish', status='completed', conclusion='failure', steps=steps)]
+
+    def recovery_api(self, original_plan, recovery_run, releases=None):
+        tag_object = 'a' * 40
+
+        def call(path, *args):
+            if path == f'actions/runs/{recovery_run["id"]}':
+                return recovery_run
+            if path == f'actions/runs/{recovery_run["id"]}/jobs':
+                return dict(jobs=self.recovery_jobs())
+            if path == 'releases?per_page=100':
+                return [releases or []]
+            if path == f'git/ref/tags/{self.version}':
+                return dict(ref=f'refs/tags/{self.version}', object=dict(type='tag', sha=tag_object))
+            if path == f'git/tags/{tag_object}':
+                return dict(tag=self.version,
+                            object=dict(type='commit', sha=original_plan['release_sha']))
+            raise AssertionError(path)
+
+        return call, tag_object
+
+    def make_original_plan(self):
+        original = self.plan()
+        original['context'] = dict(self.ctx, run_id='900')
+        return original
+
+    def test_original_production_run_must_fail_at_nuget_after_tag(self):
+        original = self.make_original_plan()
+        run = self.recovery_run()
+        verify_original_publish_failure(run, self.recovery_jobs(), original, '900', self.ctx)
+        for kwargs in (
+                dict(nuget='success'), dict(tag='failure'), dict(draft='success')):
+            with self.subTest(kwargs=kwargs), self.assertRaises(ValueError):
+                verify_original_publish_failure(run, self.recovery_jobs(**kwargs), original, '900', self.ctx)
+
+    def test_recovery_prepare_preserves_original_candidate_bundle_and_tag_pin(self):
+        original = self.make_original_plan()
+        original_dir = self.base / 'original-plan'
+        original_dir.mkdir()
+        shutil.copyfile(self.destination / 'release.bundle', original_dir / 'release.bundle')
+        (original_dir / 'release-plan.json').write_text(
+            json.dumps(original), encoding='utf-8')
+        recovery_ctx = dict(self.ctx, run_id='901', workflow_sha='b' * 40)
+        run = self.recovery_run()
+        run['head_sha'] = self.ctx['workflow_sha']
+        call, tag_object = self.recovery_api(original, run)
+        with patch('release_flow.api', side_effect=call), \
+                patch('release_flow.nuget_collision_check'), \
+                patch.dict(os.environ, {'RECOVERY_TAG_OBJECT': tag_object}, clear=False):
+            plan = prepare_recovery(self.root, self.verification, self.base / 'recovery-plan',
+                                    recovery_ctx, '900', original_dir)
+        self.assertEqual(plan['candidate'], original['candidate'])
+        self.assertEqual(plan['release_sha'], original['release_sha'])
+        self.assertEqual(plan['bundle_sha256'], original['bundle_sha256'])
+        self.assertEqual(plan['original_plan_sha256'], digest_record(original))
+        self.assertEqual(plan['tag_object_sha'], tag_object)
+
+    def test_recovery_check_rejects_original_run_attempt_change_and_existing_draft(self):
+        original = self.make_original_plan()
+        original_dir = self.base / 'original-plan'
+        original_dir.mkdir()
+        shutil.copyfile(self.destination / 'release.bundle', original_dir / 'release.bundle')
+        (original_dir / 'release-plan.json').write_text(
+            json.dumps(original), encoding='utf-8')
+        recovery_ctx = dict(self.ctx, run_id='901', workflow_sha='b' * 40)
+        run = self.recovery_run()
+        call, tag_object = self.recovery_api(original, run)
+        with patch('release_flow.api', side_effect=call), \
+                patch('release_flow.nuget_collision_check'), \
+                patch.dict(os.environ, {'RECOVERY_TAG_OBJECT': tag_object}, clear=False):
+            plan = prepare_recovery(self.root, self.verification, self.base / 'recovery-plan',
+                                    recovery_ctx, '900', original_dir)
+        restored = self.base / 'restored-recovery'
+        command('git', 'clone', str(self.base / 'recovery-plan/release.bundle'), str(restored))
+        with patch('release_flow.api', side_effect=call), \
+                patch('release_flow.nuget_collision_check'), \
+                patch.dict(os.environ, {'RECOVERY_TAG_OBJECT': tag_object}, clear=False):
+            check_recovery_plan(plan, restored, self.root,
+                                self.base / 'recovery-plan/release.bundle', recovery_ctx,
+                                '900', original_dir)
+        changed = dict(run, run_attempt=2)
+        changed_call, _ = self.recovery_api(original, changed)
+        with patch('release_flow.api', side_effect=changed_call), \
+                patch.dict(os.environ, {'RECOVERY_TAG_OBJECT': tag_object}, clear=False), \
+                self.assertRaisesRegex(ValueError, 'run attempt changed'):
+            check_recovery_plan(plan, restored, self.root,
+                                self.base / 'recovery-plan/release.bundle', recovery_ctx,
+                                '900', original_dir)
+        draft = dict(id=7, tag_name=self.version, draft=True)
+        with patch('release_flow.api', return_value=[[], [draft]]), \
+                patch('release_flow.nuget_collision_check'), \
+                self.assertRaisesRegex(ValueError, 'GitHub Release already exists'):
+            verify_recovery_absence(self.version)
+
+    def test_annotated_tag_requires_pinned_object_and_target_commit(self):
+        original = self.make_original_plan()
+        call, tag_object = self.recovery_api(original, self.recovery_run())
+        with patch('release_flow.api', side_effect=call):
+            self.assertEqual(verify_annotated_tag(self.version, original['release_sha'], tag_object)['object_sha'],
+                             tag_object)
+            with self.assertRaisesRegex(ValueError, 'tag object changed'):
+                verify_annotated_tag(self.version, original['release_sha'], 'b' * 40)
+            with self.assertRaisesRegex(ValueError, 'tag target mismatch'):
+                verify_annotated_tag(self.version, 'b' * 40, tag_object)
+
+    def test_only_an_explicit_nuget_404_allows_a_new_version(self):
+        with patch('release_flow.urllib.request.urlopen'), self.assertRaisesRegex(ValueError, 'already exists'):
+            nuget_collision_check(self.version)
+        for status in (403, 500, 404):
+            error = urllib.error.HTTPError('https://api.nuget.org/', status, 'test', {}, None)
+            with self.subTest(status=status), patch('release_flow.urllib.request.urlopen', side_effect=error):
+                if status == 404:
+                    nuget_collision_check(self.version)
+                else:
+                    with self.assertRaisesRegex(ValueError, 'collision check failed'):
+                        nuget_collision_check(self.version)
+
+    def test_recovery_finish_accepts_its_owned_draft_after_publication(self):
+        original = self.make_original_plan()
+        original_dir = self.base / 'original-plan'
+        original_dir.mkdir()
+        shutil.copyfile(self.destination / 'release.bundle', original_dir / 'release.bundle')
+        (original_dir / 'release-plan.json').write_text(
+            json.dumps(original), encoding='utf-8')
+        recovery_ctx = dict(self.ctx, run_id='901', workflow_sha='b' * 40)
+        run = self.recovery_run()
+        call, tag_object = self.recovery_api(original, run)
+        with patch('release_flow.api', side_effect=call), \
+                patch('release_flow.nuget_collision_check'), \
+                patch.dict(os.environ, {'RECOVERY_TAG_OBJECT': tag_object}, clear=False):
+            plan = prepare_recovery(self.root, self.verification, self.base / 'recovery-plan',
+                                    recovery_ctx, '900', original_dir)
+        record = dict(kind='draft-created', context=recovery_ctx, release_id='789',
+                      plan_sha256=digest_record(plan))
+        current_run = dict(run, id=901, head_sha=recovery_ctx['workflow_sha'],
+                           path='.github/workflows/deployment.yml', status='in_progress',
+                           conclusion=None)
+        release = dict(id=789, tag_name=self.version, body=marker(plan), draft=True)
+        self.assertEqual(finish(plan, record, current_run, release, recovery_ctx,
+                                self.needs, plan['release_sha']), '789')
 
 
 if __name__ == '__main__':
