@@ -1,8 +1,8 @@
 # M3 SDK 매뉴얼
 
-**매뉴얼 버전: 2.4.1 · 대상 SDK 버전: 2.4.1**
+**매뉴얼 버전: 2.5.0-r2 / 대상 SDK 버전: 2.5.0**
 
-PDF 다운로드: [M3SDK_Manual_kr_v2.4.1.pdf](https://github.com/m3mobile/M3SDK/releases/download/2.4.1/M3SDK_Manual_kr_v2.4.1.pdf)
+공개 PDF 다운로드(2.5.0): [M3SDK_Manual_kr_v2.5.0.pdf](https://github.com/m3mobile/M3SDK/releases/download/2.5.0/M3SDK_Manual_kr_v2.5.0.pdf)
 
 M3 SDK는 M3 Mobile 장치를 구성하고 제어하기 위한 API 모음을 제공합니다.
 
@@ -14,6 +14,7 @@ M3 SDK는 M3 Mobile 장치를 구성하고 제어하기 위한 API 모음을 제
 - [기본 사용법 (Basic Usage)](#기본-사용법-basic-usage)
   - [API 접근](#api-접근)
   - [Strict Mode 및 예외 처리](#strict-mode-및-예외-처리)
+  - [StartUp 설정 저장 및 적용](#startup-설정-저장-및-적용)
 - [API](#api)
   - [Airplane Mode API](#airplane-mode-api)
     - [비행기 모드 켜기](#비행기-모드-켜기)
@@ -37,6 +38,12 @@ M3 SDK는 M3 Mobile 장치를 구성하고 제어하기 위한 API 모음을 제
     - [상태 표시줄 확장 잠금](#상태-표시줄-확장-잠금)
     - [상태 표시줄 확장 잠금 해제](#상태-표시줄-확장-잠금-해제)
     - [Bluetooth MAC 주소 조회](#bluetooth-mac-주소-조회)
+    - [위치 설정](#위치-설정)
+    - [기본 홈 앱 설정](#기본-홈-앱-설정)
+    - [키보드 표시 및 지정 입력기](#키보드-표시-및-지정-입력기)
+    - [Bluetooth 상태 설정](#bluetooth-상태-설정)
+    - [터치 모드 설정](#터치-모드-설정)
+    - [설치 및 초기 설정 옵션](#설치-및-초기-설정-옵션)
   - [Language API](#language-api)
     - [언어 설정](#언어-설정)
   - [Network API](#network-api)
@@ -63,6 +70,8 @@ M3 SDK는 M3 Mobile 장치를 구성하고 제어하기 위한 API 모음을 제
     - [플로팅 스캐너 버튼 UI](#플로팅-스캐너-버튼-ui)
   - [StartUp Setting API](#startup-setting-api)
     - [StartUp 설정 초기화](#startup-설정-초기화)
+  - [파일 다운로드 API](#파일-다운로드-api)
+    - [파일 다운로드](#파일-다운로드)
   - [OTA 업데이트 (Broadcast)](#ota-업데이트-broadcast)
     - [URL로 OS 업데이트 요청 (Broadcast)](#url로-os-업데이트-요청-broadcast)
     - [로컬 OTA 파일로 OS 업데이트 요청 (M3OTA Broadcast)](#로컬-ota-파일로-os-업데이트-요청-m3ota-broadcast)
@@ -101,6 +110,7 @@ M3 SDK는 M3 Mobile 장치를 구성하고 제어하기 위한 API 모음을 제
     - [로밍 구성 (Roaming Configuration)](#로밍-구성-roaming-configuration)
       - [로밍 트리거 설정](#로밍-트리거-설정)
       - [로밍 델타 설정](#로밍-델타-설정)
+      - [로밍 주기 설정](#로밍-주기-설정)
     - [Wi-Fi 절전 정책 (Wi-Fi 절전 정책)](#wi-fi-절전-정책-wi-fi-sleep-policy)
     - [Wi-Fi 안정성 (Wi-Fi 안정성)](#wi-fi-안정성-wi-fi-stability)
     - [Wi-Fi 채널 설정](#wi-fi-채널-설정)
@@ -118,8 +128,10 @@ M3 SDK는 M3 Mobile 장치를 구성하고 제어하기 위한 API 모음을 제
 ## 요구 사항 (Requirements)
 
 *   **Min SDK**: 24 (Android 7.0)
-*   **Kotlin 버전**: 1.8
-*   **JDK 버전**: 1.8
+*   **SDK의 Kotlin 언어 버전**: 1.8
+*   **공개 샘플의 Kotlin Gradle 플러그인**: 2.0.21
+*   **공개 샘플의 Gradle 실행 환경**: JDK 17
+*   **Java/Kotlin 컴파일 대상**: JVM 1.8
 
 ## 설치 방법 (Installation)
 
@@ -145,14 +157,14 @@ dependencyResolutionManagement {
 ```kotlin
 // Kotlin
 dependencies {
-    implementation("com.github.m3mobile:M3SDK:2.4.1")
+    implementation("com.github.m3mobile:M3SDK:2.5.0")
 }
 ```
 
 ```groovy
 // Groovy
 dependencies {
-    implementation "com.github.m3mobile:M3SDK:2.4.1"
+    implementation "com.github.m3mobile:M3SDK:2.5.0"
 }
 ```
 
@@ -211,9 +223,9 @@ Strict Mode를 활성화하려면 애플리케이션의 `AndroidManifest.xml` �
 개발 및 테스트 중에는 잠재적인 문제를 조기에 발견하기 위해 Strict Mode를 활성화하는 것이 좋습니다. 프로덕션 환경에서는 애플리케이션의 오류 처리 전략에 따라 자동 무시 또는 명시적인 예외 처리 중 어떤 것이 더 적합한지 고려하세요.
 
 
-**직접 Broadcast 공통 전송 예제**
+**브로드캐스트 요청 공통 예제**
 
-각 API의 `직접 Broadcast` 표에 표시된 action, target package, typed extra를 다음 형식에 대입합니다. AirWatch, SOTI 등 MDM 콘솔에서는 동일 값을 각 Broadcast 입력 필드에 설정하세요.
+SDK 메서드를 거치지 않고 브로드캐스트를 보낼 때는 각 API의 `브로드캐스트 요청` 표에 나온 action, target package, typed extra를 다음 형식에 대입합니다. AirWatch, SOTI 등 MDM 콘솔에서는 동일 값을 각 Broadcast 입력 필드에 설정하세요.
 
 ```kotlin
 // Implicit broadcast
@@ -228,6 +240,45 @@ val explicitRequest = Intent("ACTION_FROM_THIS_MANUAL")
 context.sendBroadcast(explicitRequest)
 ```
 ---
+
+### StartUp 설정 저장 및 적용
+
+새 연동에는 다음 방식을 권장합니다.
+
+- **설정을 모아 적용할 때**는 `config.save`로 설정을 각각 저장하고, 준비가 끝나면 `config.apply`를 한 번 보냅니다. SDK에서는 Kotlin의 `saveStartUpConfig` / `applyStartUpConfig` 또는 C#의 `SaveStartUpConfig` / `ApplyStartUpConfig`를 사용합니다.
+- **개별 시스템 작업을 요청할 때**는 해당 기능이 지원하는 `system` 브로드캐스트에 `setting`과 필요한 Bundle 값을 담아 보냅니다.
+
+**레거시 호환**이 필요한 기존 연동에서는 `config`를 사용합니다.
+
+이 매뉴얼은 **M3SDK 2.5.0** 기준입니다. 저장 및 적용 API를 쓰려면 **StartUp V6.10.0 이상**이 필요합니다. StartUp 버전이 낮거나 확인할 수 없으면 SDK는 strict mode 설정과 관계없이 전송 전에 `UnsatisfiedVersionException`을 발생시킵니다. 개별 기능의 지원 여부는 단말 모델과 StartUp 버전에 따릅니다.
+
+아래 예제에서는 미디어 음량 4와 열린 Wi-Fi 알림 끄기를 저장합니다. 저장 직후에는 단말 값이 유지되고, 적용을 한 번 요청하면 두 설정이 반영됩니다. 뒤의 기능별 저장 예제에서 Android의 `sdk`와 Xamarin의 `config`는 이와 같은 방식으로 가져옵니다.
+
+StartUp V6.10.0에서 기존 적용 명령 `config.fin`과 새 적용 명령 `config.apply`는 같은 적용 경로를 사용합니다. 적용할 때 앱 화면, OEMConfig, 다른 SDK 호출자가 저장한 작업도 함께 실행될 수 있습니다. 다시 적용하면 저장 목록을 다시 실행합니다. 단말 설정에서 실제 적용 결과를 확인합니다.
+
+```kotlin
+import android.os.Bundle
+import net.m3mobile.sdk.M3Mobile
+
+val sdk = M3Mobile.instance
+sdk.saveStartUpConfig("volume", Bundle().apply { putInt("volume_media", 4) })
+sdk.saveStartUpConfig("wifi_open_noti", Bundle().apply { putInt("value", 0) })
+sdk.applyStartUpConfig()
+```
+
+**브로드캐스트 요청** (`config.save` → `config.apply`, 저장 후 적용)
+
+*   **Action**: `com.android.server.startupservice.config.save`
+*   **Action**: `com.android.server.startupservice.config.apply`
+*   **Target package**: `com.m3.startup`
+
+아래 요청을 순서대로 대상 패키지 `com.m3.startup`에 전송합니다. 처음 두 요청은 값을 저장합니다. 마지막 요청에서 저장된 설정을 적용합니다.
+
+| 순서 | Action | Extra |
+| --- | --- | --- |
+| 1. 미디어 볼륨 저장 | `com.android.server.startupservice.config.save` | `setting` (String) = `volume`, `volume_media` (Int) = `4` |
+| 2. Wi-Fi 알림 설정 저장 | `com.android.server.startupservice.config.save` | `setting` (String) = `wifi_open_noti`, `value` (Int) = `0` |
+| 3. 저장한 설정 일괄 적용 | `com.android.server.startupservice.config.apply` | 없음 |
 
 ## API
 
@@ -245,7 +296,7 @@ context.sendBroadcast(explicitRequest)
 M3Mobile.instance.turnOnAirplaneMode()
 ```
 
-**직접 Broadcast**
+**브로드캐스트 요청** (`system`, StartUp 저장 없이 적용)
 
 *   **Action**: `com.android.server.startupservice.system`
 *   **Target package**: 지정하지 않음 (implicit broadcast)
@@ -257,6 +308,25 @@ M3Mobile.instance.turnOnAirplaneMode()
 
 > 단방향 요청입니다. Broadcast 전송은 실제 설정 적용 성공을 보장하지 않습니다. MDM에서 적용 상태를 별도로 확인하세요.
 
+##### 저장 후 적용
+
+저장을 마치면 [StartUp 설정 저장 및 적용](#startup-설정-저장-및-적용)을 참고해 한 번에 적용합니다.
+
+```kotlin
+sdk.saveStartUpConfig("etc", Bundle().apply {
+    putInt("etc_airplane", 1)
+})
+```
+
+**브로드캐스트 요청** (`config.save`, 저장만)
+
+*   **Action**: `com.android.server.startupservice.config.save`
+*   **Target package**: `com.m3.startup`
+
+| Extra | 타입 | 필수 | 값 |
+| --- | --- | --- | --- |
+| `setting` | `String` | O | `etc` |
+| `etc_airplane` | `Int` | O | `0` 끄기, `1` 켜기 |
 
 #### 비행기 모드 끄기
 
@@ -268,7 +338,7 @@ M3Mobile.instance.turnOnAirplaneMode()
 M3Mobile.instance.turnOffAirplaneMode()
 ```
 
-**직접 Broadcast**
+**브로드캐스트 요청** (`system`, StartUp 저장 없이 적용)
 
 *   **Action**: `com.android.server.startupservice.system`
 *   **Target package**: 지정하지 않음 (implicit broadcast)
@@ -280,6 +350,7 @@ M3Mobile.instance.turnOffAirplaneMode()
 
 > 단방향 요청입니다. Broadcast 전송은 실제 설정 적용 성공을 보장하지 않습니다. MDM에서 적용 상태를 별도로 확인하세요.
 
+[비행기 모드 켜기](#비행기-모드-켜기)에서 비행기 모드를 끄도록 저장하는 방법도 확인할 수 있습니다.
 
 ---
 
@@ -314,7 +385,7 @@ M3Mobile.instance.installLocalApk(
 StartUp 6.8.1에서 동일 버전 재설치만 필요하면 2인자 overload를 사용합니다.
 3인자 overload는 `launchAfterInstall`이 `false`여도 항상 StartUp 6.8.2 이상이 필요합니다.
 
-**직접 Broadcast**
+**브로드캐스트 요청** (`system`)
 
 *   **Action**: `com.android.server.startupservice.system`
 *   **Target package**: 지정하지 않음 (implicit broadcast)
@@ -362,7 +433,7 @@ APK 설치 요청은 단방향 broadcast입니다. 정상 반환은 M3SDK가 요
 동일 버전 설치 생략 시에는 앱을 실행하지 않습니다. StartUp 알림과 로그, 설치된 패키지 및
 실행 화면을 확인하세요.
 
-**직접 Broadcast**
+**브로드캐스트 요청** (`system`)
 
 *   **Action**: `com.android.server.startupservice.system`
 *   **Target package**: 지정하지 않음 (implicit broadcast)
@@ -392,7 +463,7 @@ APK 설치 요청은 단방향 broadcast입니다. 정상 반환은 M3SDK가 요
 M3Mobile.instance.enableApp(packageName: String)
 ```
 
-**직접 Broadcast**
+**브로드캐스트 요청** (`system`, StartUp 저장 없이 적용)
 
 *   **Action**: `com.android.server.startupservice.system`
 *   **Target package**: 지정하지 않음 (implicit broadcast)
@@ -418,7 +489,7 @@ M3Mobile.instance.enableApp(packageName: String)
 M3Mobile.instance.disableApp(packageName: String)
 ```
 
-**직접 Broadcast**
+**브로드캐스트 요청** (`system`, StartUp 저장 없이 적용)
 
 *   **Action**: `com.android.server.startupservice.system`
 *   **Target package**: 지정하지 않음 (implicit broadcast)
@@ -446,7 +517,7 @@ M3Mobile.instance.disableApp(packageName: String)
 M3Mobile.instance.runApp(packageName: String)
 ```
 
-**직접 Broadcast**
+**브로드캐스트 요청** (`system`, StartUp 저장 없이 적용)
 
 *   **Action**: `com.android.server.startupservice.system`
 *   **Target package**: 지정하지 않음 (implicit broadcast)
@@ -479,7 +550,7 @@ M3Mobile.instance.runApp(packageName: String)
 M3Mobile.instance.runAndPinApp(packageName: String)
 ```
 
-**직접 Broadcast**
+**브로드캐스트 요청** (`system`, StartUp 저장 없이 적용)
 
 *   **Action**: `com.android.server.startupservice.system`
 *   **Target package**: 지정하지 않음 (implicit broadcast)
@@ -515,7 +586,7 @@ M3Mobile.instance.runAndPinApp(packageName: String)
 M3Mobile.instance.setMediaVolume(value: Int)
 ```
 
-**직접 Broadcast**
+**브로드캐스트 요청** (`config`, 레거시, StartUp 저장 없이 적용)
 
 *   **Action**: `com.android.server.startupservice.config`
 *   **Target package**: 지정하지 않음 (implicit broadcast)
@@ -527,6 +598,27 @@ M3Mobile.instance.setMediaVolume(value: Int)
 
 > 단방향 요청입니다. Broadcast 전송은 실제 설정 적용 성공을 보장하지 않습니다. MDM에서 적용 상태를 별도로 확인하세요.
 
+##### 저장 후 적용
+
+저장을 마치면 [StartUp 설정 저장 및 적용](#startup-설정-저장-및-적용)을 참고해 한 번에 적용합니다.
+
+해당 음량만 저장합니다. 함께 저장하지 않은 음량은 적용 시점의 단말 값을 사용합니다.
+
+```kotlin
+sdk.saveStartUpConfig("volume", Bundle().apply {
+    putInt("volume_media", 4)
+})
+```
+
+**브로드캐스트 요청** (`config.save`, 저장만)
+
+*   **Action**: `com.android.server.startupservice.config.save`
+*   **Target package**: `com.m3.startup`
+
+| Extra | 타입 | 필수 | 값 |
+| --- | --- | --- | --- |
+| `setting` | `String` | O | `volume` |
+| `volume_media` | `Int` | O | 해당 음량 단계. 예: `4` |
 
 #### 벨소리 볼륨 설정
 
@@ -543,7 +635,7 @@ M3Mobile.instance.setMediaVolume(value: Int)
 M3Mobile.instance.setRingtoneVolume(value: Int)
 ```
 
-**직접 Broadcast**
+**브로드캐스트 요청** (`config`, 레거시, StartUp 저장 없이 적용)
 
 *   **Action**: `com.android.server.startupservice.config`
 *   **Target package**: 지정하지 않음 (implicit broadcast)
@@ -555,6 +647,27 @@ M3Mobile.instance.setRingtoneVolume(value: Int)
 
 > 단방향 요청입니다. Broadcast 전송은 실제 설정 적용 성공을 보장하지 않습니다. MDM에서 적용 상태를 별도로 확인하세요.
 
+##### 저장 후 적용
+
+저장을 마치면 [StartUp 설정 저장 및 적용](#startup-설정-저장-및-적용)을 참고해 한 번에 적용합니다.
+
+해당 음량만 저장합니다. 함께 저장하지 않은 음량은 적용 시점의 단말 값을 사용합니다.
+
+```kotlin
+sdk.saveStartUpConfig("volume", Bundle().apply {
+    putInt("volume_ringtone", 3)
+})
+```
+
+**브로드캐스트 요청** (`config.save`, 저장만)
+
+*   **Action**: `com.android.server.startupservice.config.save`
+*   **Target package**: `com.m3.startup`
+
+| Extra | 타입 | 필수 | 값 |
+| --- | --- | --- | --- |
+| `setting` | `String` | O | `volume` |
+| `volume_ringtone` | `Int` | O | 해당 음량 단계. 예: `3` |
 
 #### 알림 볼륨 설정
 
@@ -570,7 +683,7 @@ M3Mobile.instance.setRingtoneVolume(value: Int)
 M3Mobile.instance.setNotificationVolume(value: Int)
 ```
 
-**직접 Broadcast**
+**브로드캐스트 요청** (`config`, 레거시, StartUp 저장 없이 적용)
 
 *   **Action**: `com.android.server.startupservice.config`
 *   **Target package**: 지정하지 않음 (implicit broadcast)
@@ -582,6 +695,27 @@ M3Mobile.instance.setNotificationVolume(value: Int)
 
 > 단방향 요청입니다. Broadcast 전송은 실제 설정 적용 성공을 보장하지 않습니다. MDM에서 적용 상태를 별도로 확인하세요.
 
+##### 저장 후 적용
+
+저장을 마치면 [StartUp 설정 저장 및 적용](#startup-설정-저장-및-적용)을 참고해 한 번에 적용합니다.
+
+해당 음량만 저장합니다. 함께 저장하지 않은 음량은 적용 시점의 단말 값을 사용합니다.
+
+```kotlin
+sdk.saveStartUpConfig("volume", Bundle().apply {
+    putInt("volume_notification", 3)
+})
+```
+
+**브로드캐스트 요청** (`config.save`, 저장만)
+
+*   **Action**: `com.android.server.startupservice.config.save`
+*   **Target package**: `com.m3.startup`
+
+| Extra | 타입 | 필수 | 값 |
+| --- | --- | --- | --- |
+| `setting` | `String` | O | `volume` |
+| `volume_notification` | `Int` | O | 해당 음량 단계. 예: `3` |
 
 #### 알람 볼륨 설정
 
@@ -598,7 +732,7 @@ M3Mobile.instance.setNotificationVolume(value: Int)
 M3Mobile.instance.setAlarmVolume(value: Int)
 ```
 
-**직접 Broadcast**
+**브로드캐스트 요청** (`config`, 레거시, StartUp 저장 없이 적용)
 
 *   **Action**: `com.android.server.startupservice.config`
 *   **Target package**: 지정하지 않음 (implicit broadcast)
@@ -610,6 +744,27 @@ M3Mobile.instance.setAlarmVolume(value: Int)
 
 > 단방향 요청입니다. Broadcast 전송은 실제 설정 적용 성공을 보장하지 않습니다. MDM에서 적용 상태를 별도로 확인하세요.
 
+##### 저장 후 적용
+
+저장을 마치면 [StartUp 설정 저장 및 적용](#startup-설정-저장-및-적용)을 참고해 한 번에 적용합니다.
+
+해당 음량만 저장합니다. 함께 저장하지 않은 음량은 적용 시점의 단말 값을 사용합니다.
+
+```kotlin
+sdk.saveStartUpConfig("volume", Bundle().apply {
+    putInt("volume_alarm", 4)
+})
+```
+
+**브로드캐스트 요청** (`config.save`, 저장만)
+
+*   **Action**: `com.android.server.startupservice.config.save`
+*   **Target package**: `com.m3.startup`
+
+| Extra | 타입 | 필수 | 값 |
+| --- | --- | --- | --- |
+| `setting` | `String` | O | `volume` |
+| `volume_alarm` | `Int` | O | 해당 음량 단계. 예: `4` |
 
 #### 진동 모드 활성화
 
@@ -621,7 +776,7 @@ M3Mobile.instance.setAlarmVolume(value: Int)
 M3Mobile.instance.enableVibrationMode()
 ```
 
-**직접 Broadcast**
+**브로드캐스트 요청** (`config`, 레거시, StartUp 저장 없이 적용)
 
 *   **Action**: `com.android.server.startupservice.config`
 *   **Target package**: 지정하지 않음 (implicit broadcast)
@@ -633,6 +788,25 @@ M3Mobile.instance.enableVibrationMode()
 
 > 단방향 요청입니다. Broadcast 전송은 실제 설정 적용 성공을 보장하지 않습니다. MDM에서 적용 상태를 별도로 확인하세요.
 
+##### 저장 후 적용
+
+저장을 마치면 [StartUp 설정 저장 및 적용](#startup-설정-저장-및-적용)을 참고해 한 번에 적용합니다.
+
+```kotlin
+sdk.saveStartUpConfig("volume", Bundle().apply {
+    putBoolean("volume_vibrator", true)
+})
+```
+
+**브로드캐스트 요청** (`config.save`, 저장만)
+
+*   **Action**: `com.android.server.startupservice.config.save`
+*   **Target package**: `com.m3.startup`
+
+| Extra | 타입 | 필수 | 값 |
+| --- | --- | --- | --- |
+| `setting` | `String` | O | `volume` |
+| `volume_vibrator` | `Boolean` | O | `true` 켜기, `false` 끄기 |
 
 #### 진동 모드 비활성화
 
@@ -644,7 +818,7 @@ M3Mobile.instance.enableVibrationMode()
 M3Mobile.instance.disableVibrationMode()
 ```
 
-**직접 Broadcast**
+**브로드캐스트 요청** (`config`, 레거시, StartUp 저장 없이 적용)
 
 *   **Action**: `com.android.server.startupservice.config`
 *   **Target package**: 지정하지 않음 (implicit broadcast)
@@ -656,6 +830,7 @@ M3Mobile.instance.disableVibrationMode()
 
 > 단방향 요청입니다. Broadcast 전송은 실제 설정 적용 성공을 보장하지 않습니다. MDM에서 적용 상태를 별도로 확인하세요.
 
+[진동 모드 활성화](#진동-모드-활성화)에서 진동을 끄도록 저장하는 방법도 확인할 수 있습니다.
 
 #### 디스플레이 설정
 
@@ -669,7 +844,7 @@ M3Mobile.instance.disableVibrationMode()
 M3Mobile.instance.setDisplaySetting(displaySetting: DisplaySetting)
 ```
 
-**직접 Broadcast**
+**브로드캐스트 요청** (`config`, 레거시, StartUp 저장 없이 적용)
 
 *   **Action**: `com.android.server.startupservice.config`
 *   **Target package**: 지정하지 않음 (implicit broadcast)
@@ -692,6 +867,37 @@ M3Mobile.instance.setDisplaySetting(displaySetting: DisplaySetting)
 
 > 단방향 요청입니다. Broadcast 전송은 실제 설정 적용 성공을 보장하지 않습니다. MDM에서 적용 상태를 별도로 확인하세요.
 
+##### 저장 후 적용
+
+저장을 마치면 [StartUp 설정 저장 및 적용](#startup-설정-저장-및-적용)을 참고해 한 번에 적용합니다.
+
+변경할 필드를 하나 이상 보내면 적용 시점의 디스플레이 설정에 합쳐집니다. 저장 요청에는 회전 키 `display_rotate_degree`를 사용합니다.
+
+```kotlin
+sdk.saveStartUpConfig("display", Bundle().apply {
+    putInt("display_sleep", 30000)
+})
+```
+
+**브로드캐스트 요청** (`config.save`, 저장만)
+
+*   **Action**: `com.android.server.startupservice.config.save`
+*   **Target package**: `com.m3.startup`
+
+| Extra | 타입 | 필수 | 값 |
+| --- | --- | --- | --- |
+| `setting` | `String` | O | `display` |
+| `display_auto_brightness` | `Boolean` | X | 자동 밝기 |
+| `display_brightness_step` | `Int` | X | 밝기 단계 `1..255` |
+| `display_auto_rotate` | `Boolean` | X | 자동 회전 |
+| `display_rotate_degree` | `Int` | X | 센서 회전 `0` 유지, `1` 사용, `2` 사용 안 함 |
+| `display_disable_screen_lock` | `Boolean` | X | 화면 잠금 사용 안 함 |
+| `display_sleep` | `Int` | X | 화면 꺼짐 시간(ms). `30000`은 30초 |
+| `display_policy_control` | `Int` | X | 시스템 UI 표시 정책 `1..4` |
+| `display_navigation_bar` | `Int` | X | `0` 유지, `1` 표시, `2` 숨김 |
+| `display_battery_percentage` | `Int` | X | `1` 표시, `2` 숨김 |
+| `display_screensaver_mode` | `Int` | X | 화면 보호기 모드 `0..3` |
+| `display_screensaver_component` | `String` | X | 화면 보호기 컴포넌트 이름 |
 
 #### 시리얼 번호 조회
 
@@ -708,7 +914,7 @@ M3Mobile.instance.getSerialNumber(): String
 M3Mobile.instance.getSerialNumber(callback: RequestCallback<String>): Job
 ```
 
-**직접 Broadcast**
+**브로드캐스트 요청** (`system`)
 
 *   **Action**: `com.android.server.startupservice.system`
 *   **Target package**: 지정하지 않음 (implicit broadcast)
@@ -736,7 +942,7 @@ M3Mobile.instance.getSerialNumber(callback: RequestCallback<String>): Job
 M3Mobile.instance.lockStatusBarExpansion()
 ```
 
-**직접 Broadcast**
+**브로드캐스트 요청** (`system`, StartUp 저장 없이 적용)
 
 *   **Action**: `com.android.server.startupservice.system`
 *   **Target package**: 지정하지 않음 (implicit broadcast)
@@ -759,7 +965,7 @@ M3Mobile.instance.lockStatusBarExpansion()
 M3Mobile.instance.unlockStatusBarExpansion()
 ```
 
-**직접 Broadcast**
+**브로드캐스트 요청** (`system`, StartUp 저장 없이 적용)
 
 *   **Action**: `com.android.server.startupservice.system`
 *   **Target package**: 지정하지 않음 (implicit broadcast)
@@ -788,7 +994,7 @@ M3Mobile.instance.getBluetoothMac(): String
 M3Mobile.instance.getBluetoothMac(callback: RequestCallback<String>): Job
 ```
 
-**직접 Broadcast**
+**브로드캐스트 요청** (`system`)
 
 *   **Action**: `com.android.server.startupservice.system`
 *   **Target package**: 지정하지 않음 (implicit broadcast)
@@ -805,6 +1011,142 @@ M3Mobile.instance.getBluetoothMac(callback: RequestCallback<String>): Job
 
 > 일반 MDM 웹 콘솔은 응답 Broadcast를 수신하지 못할 수 있습니다. 결과가 필요하면 응답 action을 수신하는 Android 애플리케이션을 사용하세요.
 
+#### 위치 설정
+
+저장을 마치면 [StartUp 설정 저장 및 적용](#startup-설정-저장-및-적용)을 참고해 한 번에 적용합니다.
+
+StartUp의 Android 10 이상용 화면은 `0`과 `3`을 제공합니다. 즉시 적용하려면 StartUp V6.10.0에서 `system`과 `setting=location`을 사용합니다.
+
+```kotlin
+sdk.saveStartUpConfig("location", Bundle().apply {
+    putInt("location_mode", 3)
+})
+```
+
+**브로드캐스트 요청** (`config.save`, 저장만)
+
+*   **Action**: `com.android.server.startupservice.config.save`
+*   **Target package**: `com.m3.startup`
+
+| Extra | 타입 | 필수 | 값 |
+| --- | --- | --- | --- |
+| `setting` | `String` | O | `location` |
+| `location_mode` | `Int` | O | `0` 끄기, `1` 기기만, `2` 배터리 절약, `3` 높은 정확도 |
+
+#### 기본 홈 앱 설정
+
+저장을 마치면 [StartUp 설정 저장 및 적용](#startup-설정-저장-및-적용)을 참고해 한 번에 적용합니다.
+
+설치된 홈 앱의 컴포넌트 이름으로 예제 값을 바꿉니다.
+
+```kotlin
+sdk.saveStartUpConfig("launcher", Bundle().apply {
+    putString("launcher_default", "com.example.home/.HomeActivity")
+})
+```
+
+**브로드캐스트 요청** (`config.save`, 저장만)
+
+*   **Action**: `com.android.server.startupservice.config.save`
+*   **Target package**: `com.m3.startup`
+
+| Extra | 타입 | 필수 | 값 |
+| --- | --- | --- | --- |
+| `setting` | `String` | O | `launcher` |
+| `launcher_default` | `String` | O | `package/activity` 형식의 홈 앱 컴포넌트 |
+
+#### 키보드 표시 및 지정 입력기
+
+저장을 마치면 [StartUp 설정 저장 및 적용](#startup-설정-저장-및-적용)을 참고해 한 번에 적용합니다.
+
+변경할 필드를 하나 이상 보냅니다. `keyboard_default`는 지정 목록을 저장합니다. 화면 키보드 표시 모드는 입력기 앱의 활성화 상태와 별개로 동작합니다.
+
+```kotlin
+sdk.saveStartUpConfig("keyboard", Bundle().apply {
+    putBoolean("keyboard_virtual", true)
+})
+```
+
+**브로드캐스트 요청** (`config.save`, 저장만)
+
+*   **Action**: `com.android.server.startupservice.config.save`
+*   **Target package**: `com.m3.startup`
+
+| Extra | 타입 | 필수 | 값 |
+| --- | --- | --- | --- |
+| `setting` | `String` | O | `keyboard` |
+| `keyboard_virtual` | `Boolean` | X | 물리 키보드 연결 중 화면 키보드 표시 설정 |
+| `keyboard_soft_keyboard_visibility` | `Int` | X | `0` 유지, `1` 자동 표시, `2` 숨김 |
+| `keyboard_notification_control` | `Int` | X | 표시 모드의 기존 호환 키. 새 표시 키가 있으면 새 키 우선 |
+| `keyboard_default` | `String[]` | X | 저장할 지정 입력기 목록 |
+
+#### Bluetooth 상태 설정
+
+저장을 마치면 [StartUp 설정 저장 및 적용](#startup-설정-저장-및-적용)을 참고해 한 번에 적용합니다.
+
+단말에서 지원하는 Bluetooth 상태 값을 사용합니다.
+
+```kotlin
+sdk.saveStartUpConfig("etc", Bundle().apply {
+    putInt("etc_bluetooth", 1)
+})
+```
+
+**브로드캐스트 요청** (`config.save`, 저장만)
+
+*   **Action**: `com.android.server.startupservice.config.save`
+*   **Target package**: `com.m3.startup`
+
+| Extra | 타입 | 필수 | 값 |
+| --- | --- | --- | --- |
+| `setting` | `String` | O | `etc` |
+| `etc_bluetooth` | `Int` | O | `0` 유지, `1` 켜기, `2` 끄기 |
+
+#### 터치 모드 설정
+
+저장을 마치면 [StartUp 설정 저장 및 적용](#startup-설정-저장-및-적용)을 참고해 한 번에 적용합니다.
+
+예제의 `1000`은 해당 입력값을 지원하는 모델에서 사용합니다. 단말 모델별 지원값을 확인합니다.
+
+```kotlin
+sdk.saveStartUpConfig("etc", Bundle().apply {
+    putInt("etc_touch_mode", 1000)
+})
+```
+
+**브로드캐스트 요청** (`config.save`, 저장만)
+
+*   **Action**: `com.android.server.startupservice.config.save`
+*   **Target package**: `com.m3.startup`
+
+| Extra | 타입 | 필수 | 값 |
+| --- | --- | --- | --- |
+| `setting` | `String` | O | `etc` |
+| `etc_touch_mode` | `Int` | O | 단말의 터치 모드 설정값 |
+
+#### 설치 및 초기 설정 옵션
+
+저장을 마치면 [StartUp 설정 저장 및 적용](#startup-설정-저장-및-적용)을 참고해 한 번에 적용합니다.
+
+변경할 옵션만 보냅니다. 설치와 설정 마법사 관련 동작은 단말 정책과 OS에 따릅니다.
+
+```kotlin
+sdk.saveStartUpConfig("etc", Bundle().apply {
+    putBoolean("etc_setup_after_reboot", true)
+})
+```
+
+**브로드캐스트 요청** (`config.save`, 저장만)
+
+*   **Action**: `com.android.server.startupservice.config.save`
+*   **Target package**: `com.m3.startup`
+
+| Extra | 타입 | 필수 | 값 |
+| --- | --- | --- | --- |
+| `setting` | `String` | O | `etc` |
+| `etc_unknown` | `Boolean` | X | 출처를 알 수 없는 앱 설치 관련 시스템 설정 |
+| `etc_setup_after_reboot` | `Boolean` | X | 재부팅 후 StartUp 설정 실행 여부 |
+| `etc_bypass_setup_wizard` | `Boolean` | X | 설정 마법사 건너뛰기 옵션 |
 
 ---
 
@@ -825,7 +1167,7 @@ M3Mobile.instance.getBluetoothMac(callback: RequestCallback<String>): Job
 M3Mobile.instance.setLanguage(language: String, country: String)
 ```
 
-**직접 Broadcast**
+**브로드캐스트 요청** (`config`, 레거시, StartUp 저장 없이 적용)
 
 *   **Action**: `com.android.server.startupservice.config`
 *   **Target package**: 지정하지 않음 (implicit broadcast)
@@ -837,6 +1179,25 @@ M3Mobile.instance.setLanguage(language: String, country: String)
 
 > 단방향 요청입니다. Broadcast 전송은 실제 설정 적용 성공을 보장하지 않습니다. MDM에서 적용 상태를 별도로 확인하세요.
 
+##### 저장 후 적용
+
+저장을 마치면 [StartUp 설정 저장 및 적용](#startup-설정-저장-및-적용)을 참고해 한 번에 적용합니다.
+
+```kotlin
+sdk.saveStartUpConfig("language", Bundle().apply {
+    putString("language_value", "ko-KR")
+})
+```
+
+**브로드캐스트 요청** (`config.save`, 저장만)
+
+*   **Action**: `com.android.server.startupservice.config.save`
+*   **Target package**: `com.m3.startup`
+
+| Extra | 타입 | 필수 | 값 |
+| --- | --- | --- | --- |
+| `setting` | `String` | O | `language` |
+| `language_value` | `String` | O | 언어-국가 코드. 예: `ko-KR` |
 
 ---
 
@@ -856,10 +1217,12 @@ APN(Access Point Name) 구성을 설정합니다.
 M3Mobile.instance.setApn(apn: Apn)
 ```
 
-**직접 Broadcast**
+**브로드캐스트 요청** (`config`, 레거시, 저장 후 `config.fin`에서 적용)
 
 *   **Action**: `com.android.server.startupservice.config`
 *   **Target package**: 지정하지 않음 (implicit broadcast)
+
+<a id="startup-apn-fields"></a>
 
 | Extra | 타입 | 필수 | 값 |
 |---|---|---|---|
@@ -889,6 +1252,32 @@ M3Mobile.instance.setApn(apn: Apn)
 
 > 단방향 요청입니다. Broadcast 전송은 실제 설정 적용 성공을 보장하지 않습니다. MDM에서 적용 상태를 별도로 확인하세요.
 
+##### 저장 후 적용
+
+저장을 마치면 [StartUp 설정 저장 및 적용](#startup-설정-저장-및-적용)을 참고해 한 번에 적용합니다.
+
+예제의 값은 통신사가 제공한 정보로 바꿉니다. 서로 다른 APN 요청을 여러 건 저장할 수 있습니다. 즉시 적용하려면 StartUp V6.10.0에서 `system`과 `setting=apn`을 사용합니다.
+
+```kotlin
+sdk.saveStartUpConfig("apn", Bundle().apply {
+    putString("apn_name", "Example APN")
+    putString("apn_url", "internet")
+    putString("apn_mcc", "450")
+    putString("apn_mnc", "08")
+    putString("apn_type", "default")
+})
+```
+
+**브로드캐스트 요청** (`config.save`, 저장만)
+
+*   **Action**: `com.android.server.startupservice.config.save`
+*   **Target package**: `com.m3.startup`
+
+| Extra | 타입 | 필수 | 값 |
+| --- | --- | --- | --- |
+| `setting` | `String` | O | `apn` |
+
+APN 필드의 키, 타입과 필수 여부는 위의 [APN 입력표](#startup-apn-fields)를 참고합니다.
 
 #### NFC 활성화
 
@@ -901,7 +1290,7 @@ NFC(Near Field Communication)를 활성화합니다.
 M3Mobile.instance.enableNfc()
 ```
 
-**직접 Broadcast**
+**브로드캐스트 요청** (`config`, 레거시, StartUp 저장 없이 적용)
 
 *   **Action**: `com.android.server.startupservice.config`
 *   **Target package**: 지정하지 않음 (implicit broadcast)
@@ -913,6 +1302,28 @@ M3Mobile.instance.enableNfc()
 
 > 단방향 요청입니다. Broadcast 전송은 실제 설정 적용 성공을 보장하지 않습니다. MDM에서 적용 상태를 별도로 확인하세요.
 
+##### 저장 후 적용
+
+저장을 마치면 [StartUp 설정 저장 및 적용](#startup-설정-저장-및-적용)을 참고해 한 번에 적용합니다.
+
+변경할 필드를 하나 이상 보냅니다.
+
+```kotlin
+sdk.saveStartUpConfig("nfc", Bundle().apply {
+    putBoolean("nfc_on", true)
+})
+```
+
+**브로드캐스트 요청** (`config.save`, 저장만)
+
+*   **Action**: `com.android.server.startupservice.config.save`
+*   **Target package**: `com.m3.startup`
+
+| Extra | 타입 | 필수 | 값 |
+| --- | --- | --- | --- |
+| `setting` | `String` | O | `nfc` |
+| `nfc_on` | `Boolean` | X | `true` 켜기, `false` 끄기 |
+| `nfc_beam` | `Boolean` | X | 지원 단말의 Android Beam 상태 |
 
 #### NFC 비활성화
 
@@ -925,7 +1336,7 @@ NFC(Near Field Communication)를 비활성화합니다.
 M3Mobile.instance.disableNfc()
 ```
 
-**직접 Broadcast**
+**브로드캐스트 요청** (`config`, 레거시, StartUp 저장 없이 적용)
 
 *   **Action**: `com.android.server.startupservice.config`
 *   **Target package**: 지정하지 않음 (implicit broadcast)
@@ -937,6 +1348,7 @@ M3Mobile.instance.disableNfc()
 
 > 단방향 요청입니다. Broadcast 전송은 실제 설정 적용 성공을 보장하지 않습니다. MDM에서 적용 상태를 별도로 확인하세요.
 
+[NFC 활성화](#nfc-활성화)에서 NFC를 끄도록 저장하는 방법도 확인할 수 있습니다.
 
 ---
 
@@ -957,7 +1369,7 @@ M3Mobile.instance.disableNfc()
 M3Mobile.instance.grantPermission(packageName: String, permission: String)
 ```
 
-**직접 Broadcast**
+**브로드캐스트 요청** (`system`, StartUp 저장 없이 적용)
 
 *   **Action**: `com.android.server.startupservice.system`
 *   **Target package**: 지정하지 않음 (implicit broadcast)
@@ -985,7 +1397,7 @@ M3Mobile.instance.grantPermission(packageName: String, permission: String)
 M3Mobile.instance.revokePermission(packageName: String, permission: String)
 ```
 
-**직접 Broadcast**
+**브로드캐스트 요청** (`system`, StartUp 저장 없이 적용)
 
 *   **Action**: `com.android.server.startupservice.system`
 *   **Target package**: 지정하지 않음 (implicit broadcast)
@@ -1043,7 +1455,7 @@ val request = M3Mobile.instance.allowProjectMedia(packageName) { result, error -
 | 5 | `APP_OP_UNAVAILABLE` | 필요한 AppOps API를 사용할 수 없습니다. | Android Framework와 StartUp 호환성을 확인합니다. |
 | 6 | `APPLY_FAILED` | 적용 실패 또는 조회 결과가 `MODE_ALLOWED`가 아닙니다. | StartUp 로그와 패키지, UID, AppOps 상태를 확인합니다. |
 
-**직접 Broadcast**
+**브로드캐스트 요청** (`system`, StartUp 저장 없이 적용)
 
 *   **Action**: `com.android.server.startupservice.system`
 *   **Target package**: `com.m3.startup`
@@ -1097,7 +1509,7 @@ sdk.clearMediaProjectionIndicatorExemptPackages()
 | `removeMediaProjectionIndicatorExemptPackages` | 전달 패키지만 삭제 |
 | `clearMediaProjectionIndicatorExemptPackages` | 전체 삭제 |
 
-**직접 Broadcast**
+**브로드캐스트 요청** (`system`, 저장 후 바로 적용)
 
 *   **Action**: `com.android.server.startupservice.system`
 *   **Target package**: `com.m3.startup`
@@ -1128,7 +1540,7 @@ sdk.clearMediaProjectionIndicatorExemptPackages()
 M3Mobile.instance.setQuickTiles(vararg quickTile: QuickTile)
 ```
 
-**직접 Broadcast**
+**브로드캐스트 요청** (`config`, 레거시, StartUp 저장 없이 적용)
 
 *   **Action**: `com.android.server.startupservice.config`
 *   **Target package**: 지정하지 않음 (implicit broadcast)
@@ -1143,6 +1555,28 @@ M3Mobile.instance.setQuickTiles(vararg quickTile: QuickTile)
 
 > 단방향 요청입니다. Broadcast 전송은 실제 설정 적용 성공을 보장하지 않습니다. MDM에서 적용 상태를 별도로 확인하세요.
 
+##### 저장 후 적용
+
+저장을 마치면 [StartUp 설정 저장 및 적용](#startup-설정-저장-및-적용)을 참고해 한 번에 적용합니다.
+
+개별 타일을 지정할 때는 단말에 있는 타일 ID를 사용합니다. `DEFAULT`는 기본 구성으로 되돌립니다.
+
+```kotlin
+sdk.saveStartUpConfig("quick_tile", Bundle().apply {
+    putString("quick_tile_action", "SHOW_ALL")
+})
+```
+
+**브로드캐스트 요청** (`config.save`, 저장만)
+
+*   **Action**: `com.android.server.startupservice.config.save`
+*   **Target package**: `com.m3.startup`
+
+| Extra | 타입 | 필수 | 값 |
+| --- | --- | --- | --- |
+| `setting` | `String` | O | `quick_tile` |
+| `quick_tile_action` | `String` | O | `SHOW_ALL`, `HIDE_ALL`, `SHOW_INDIVIDUAL`, `HIDE_INDIVIDUAL`, `DEFAULT` |
+| `quick_tile_items` | `String` | 조건부 | 개별 타일 지정 시 타일 `id`가 있는 JSON 배열 문자열 |
 
 #### 빠른 설정 타일 초기화
 
@@ -1154,7 +1588,7 @@ M3Mobile.instance.setQuickTiles(vararg quickTile: QuickTile)
 M3Mobile.instance.resetQuickTile()
 ```
 
-**직접 Broadcast**
+**브로드캐스트 요청** (`config`, 레거시, StartUp 저장 없이 적용)
 
 *   **Action**: `com.android.server.startupservice.config`
 *   **Target package**: 지정하지 않음 (implicit broadcast)
@@ -1169,6 +1603,7 @@ M3Mobile.instance.resetQuickTile()
 
 > 단방향 요청입니다. Broadcast 전송은 실제 설정 적용 성공을 보장하지 않습니다. MDM에서 적용 상태를 별도로 확인하세요.
 
+[빠른 설정 타일 지정](#빠른-설정-타일-지정)에서 기본 타일 구성으로 돌아가도록 저장하는 방법도 확인할 수 있습니다.
 
 ---
 
@@ -1186,7 +1621,7 @@ M3Mobile.instance.resetQuickTile()
 M3Mobile.instance.startScan()
 ```
 
-**직접 Broadcast**
+**브로드캐스트 요청**
 
 *   **Action**: `android.intent.action.M3SCANNER_BUTTON_DOWN`
 *   **Target package**: 지정하지 않음 (implicit broadcast)
@@ -1205,7 +1640,7 @@ M3Mobile.instance.startScan()
 M3Mobile.instance.stopScan()
 ```
 
-**직접 Broadcast**
+**브로드캐스트 요청**
 
 *   **Action**: `android.intent.action.M3SCANNER_BUTTON_UP`
 *   **Target package**: 지정하지 않음 (implicit broadcast)
@@ -1233,7 +1668,7 @@ M3Mobile.instance.getScannerStatus(): Int
 M3Mobile.instance.getScannerStatus(callback: RequestCallback<Int>): Job
 ```
 
-**직접 Broadcast**
+**브로드캐스트 요청**
 
 *   **Action**: `com.android.server.scannerservice.m3onoff.ison`
 *   **Target package**: 지정하지 않음 (implicit broadcast)
@@ -1263,7 +1698,7 @@ M3Mobile.instance.getScannerType(): String
 M3Mobile.instance.getScannerType(callback: RequestCallback<String>): Job
 ```
 
-**직접 Broadcast**
+**브로드캐스트 요청**
 
 *   **Action**: `com.android.server.scannerservice.m3onoff.ison`
 *   **Target package**: 지정하지 않음 (implicit broadcast)
@@ -1294,7 +1729,7 @@ M3Mobile.instance.registerOnScanResultListener(listener: OnScanResultListener)
 M3Mobile.instance.unregisterOnScanResultListener(listener: OnScanResultListener)
 ```
 
-**직접 Broadcast**
+**브로드캐스트 요청**
 
 직접 명령 Broadcast를 지원하지 않습니다. ScanEmul message connection으로 결과를 수신하므로 SDK 또는 수신 애플리케이션이 필요합니다.
 
@@ -1315,7 +1750,7 @@ M3Mobile.instance.registerOnGS1ParsedListener(listener: OnGS1ParsedListener)
 M3Mobile.instance.unregisterOnGS1ParsedListener(listener: OnGS1ParsedListener)
 ```
 
-**직접 Broadcast**
+**브로드캐스트 요청**
 
 직접 명령 Broadcast를 지원하지 않습니다. ScanEmul message connection으로 결과를 수신하므로 SDK 또는 수신 애플리케이션이 필요합니다.
 
@@ -1336,7 +1771,7 @@ M3Mobile.instance.registerOnDigitalLinkParsedListener(listener: OnDigitalLinkPar
 M3Mobile.instance.unregisterOnDigitalLinkParsedListener(listener: OnDigitalLinkParsedListener)
 ```
 
-**직접 Broadcast**
+**브로드캐스트 요청**
 
 직접 명령 Broadcast를 지원하지 않습니다. ScanEmul message connection으로 결과를 수신하므로 SDK 또는 수신 애플리케이션이 필요합니다.
 
@@ -1364,7 +1799,7 @@ M3Mobile.instance.disableScanLed()
 M3Mobile.instance.setScanLedTime(timeMillis: Int) // 범위: 1 ~ 1000
 ```
 
-**직접 Broadcast**
+**브로드캐스트 요청**
 
 *   **Action**: `com.android.server.scannerservice.settingchange`
 *   **Target package**: 지정하지 않음 (implicit broadcast)
@@ -1389,7 +1824,7 @@ M3Mobile.instance.setScannerReadMode(ReadMode.MULTIPLE)
 M3Mobile.instance.getScannerReadMode()
 ```
 
-**직접 Broadcast**
+**브로드캐스트 요청**
 
 *   **Action**: `com.android.server.scannerservice.settingchange`
 *   **Target package**: 지정하지 않음 (implicit broadcast)
@@ -1429,7 +1864,7 @@ M3Mobile.instance.getScanResultPostfix()
 M3Mobile.instance.getScanResultEndCharacter()
 ```
 
-**직접 Broadcast**
+**브로드캐스트 요청**
 
 *   **Action**: `com.android.server.scannerservice.settingchange`
 *   **Target package**: 지정하지 않음 (implicit broadcast)
@@ -1463,7 +1898,7 @@ GET은 Action `com.android.server.scannerservice.getsetting`를 extra 없이 전
 M3Mobile.instance.isScannerProfileEnabled()
 ```
 
-**직접 Broadcast**
+**브로드캐스트 요청**
 
 *   **Action**: `com.android.server.scannerservice.getsetting`
 *   **Target package**: 지정하지 않음 (implicit broadcast)
@@ -1495,7 +1930,7 @@ val options = ScannerButtonUiOptions(
 val result = M3Mobile.instance.setAndVerifyScannerButtonUi(options)
 ```
 
-**직접 Broadcast**
+**브로드캐스트 요청**
 
 *   **Action**: `com.android.server.scannerservice.settingchange`
 *   **Target package**: `net.m3mobile.app.scanemul`
@@ -1583,7 +2018,7 @@ StartUp 설정을 기본값으로 초기화합니다.
 M3Mobile.instance.resetStartUpSetting()
 ```
 
-**직접 Broadcast**
+**브로드캐스트 요청** (`config`, 레거시, StartUp 설정 초기화)
 
 *   **Action**: `com.android.server.startupservice.config`
 *   **Target package**: 지정하지 않음 (implicit broadcast)
@@ -1597,65 +2032,58 @@ M3Mobile.instance.resetStartUpSetting()
 
 > 단방향 요청입니다. Broadcast 전송은 실제 설정 적용 성공을 보장하지 않습니다. MDM에서 적용 상태를 별도로 확인하세요.
 
-### StartUp 설정 저장 및 적용
+##### 저장 후 적용
 
-`saveStartUpConfig(setting, extras)` / `applyStartUpConfig()`를 사용합니다. 두 API는 StartUp 6.10.0 이상을 요구합니다. StartUp 버전이 낮거나 조회할 수 없으면 전송 전에 `UnsatisfiedVersionException`이 발생합니다. 이 검사는 strict mode 설정과 관계없이 동작합니다.
+저장을 마치면 [StartUp 설정 저장 및 적용](#startup-설정-저장-및-적용)을 참고해 한 번에 적용합니다.
 
-저장은 설정 요청을 쌓고, 적용은 StartUp에 저장된 작업을 실행하도록 요청합니다. UI, OEMConfig 또는 다른 SDK 호출자가 저장한 작업도 함께 실행될 수 있습니다. 적용을 반복하면 저장된 목록을 다시 실행합니다. 실제 적용 결과는 단말 설정에서 확인하세요.
-
-설정별 지원 여부와 동작은 단말 모델과 StartUp 버전에 따릅니다. 이 API는 요청을 전달하며 개별 설정의 지원 여부를 검사하지 않습니다.
-
-`setting` 인자가 명령을 결정합니다. 아래 키를 정확한 타입으로 Bundle에 넣으세요. `option_reset=true`를 저장하면 앞서 저장한 새 작업을 지우고 다음 적용 시 전체 초기화를 예약합니다. 초기화 예약 이후 저장한 작업은 다음 적용에서 실행됩니다.
-
-| `setting` | Bundle extras |
-| --- | --- |
-| `option` | `option_reset` boolean |
-| `captive_portal` | `value` int, 0, 1 |
-| `wifi_channel` | `value` String[] |
-| `wifi_country_code` | `value` String |
-| `wifi_freq_band` | `value` int, 0, 1, 2 |
-| `wifi_open_noti` | `value` int, 0, 1 |
-| `wifi_roam_trigger` | `value` String |
-| `wifi_roam_delta` | `value` String |
-| `wifi_roam_period` | `value` String |
-| `wifi_sleep` | `value` int, 0, 1, 2 |
-| `wifi_stability` | `value` int, 1, 2 |
-| `apn` | String `apn_name`, `apn_url`, `apn_proxy`, `apn_port`, `apn_user`, `apn_password`, `apn_server`, `apn_mmsc`, `apn_mms_proxy`, `apn_mms_port`, `apn_mcc`, `apn_mnc`, `apn_type`, `apn_mvno_value`. int `apn_auth_type`, `apn_protocol`, `apn_roaming`, `apn_mvno` |
-| `file_download` | String `file_url`, `file_path`, `file_rename_value`. boolean `file_rename` |
-| `ota_url` | `value` String |
-| `display` | boolean `display_auto_brightness`, `display_auto_rotate`, `display_disable_screen_lock`. int `display_brightness_step`, `display_rotate_degree`, `display_sleep`, `display_policy_control`, `display_navigation_bar`, `display_battery_percentage`, `display_screensaver_mode`. String `display_screensaver_component` |
-| `location` | `location_mode` int |
-| `language` | `language_value` String |
-| `quick_tile` | String `quick_tile_action`, `quick_tile_items`. 항목은 기존 JSON String |
-| `volume` | boolean `volume_vibrator`. int `volume_media`, `volume_ringtone`, `volume_notification`, `volume_alarm` |
-| `nfc` | boolean `nfc_on`, `nfc_beam` |
-| `launcher` | `launcher_default` String |
-| `keyboard` | boolean `keyboard_virtual`. int `keyboard_soft_keyboard_visibility`, `keyboard_notification_control`. String[] `keyboard_default` |
-| `etc` | int `etc_airplane`, `etc_bluetooth`, `etc_touch_mode`. boolean `etc_unknown`, `etc_setup_after_reboot`, `etc_bypass_setup_wizard` |
+`true`를 저장하면 앞서 저장한 새 요청 목록을 비우고 다음 적용에서 전체 초기화를 실행합니다. 초기화 예약 뒤에 저장한 작업은 그 적용에서 실행됩니다.
 
 ```kotlin
-import android.os.Bundle
-import net.m3mobile.sdk.M3Mobile
-
-val sdk = M3Mobile.instance
-sdk.saveStartUpConfig("volume", Bundle().apply { putInt("volume_media", 4) })
-sdk.saveStartUpConfig("wifi_open_noti", Bundle().apply { putInt("value", 0) })
-sdk.applyStartUpConfig()
+sdk.saveStartUpConfig("option", Bundle().apply {
+    putBoolean("option_reset", true)
+})
 ```
 
-**직접 Broadcast**
+**브로드캐스트 요청** (`config.save`, 저장만)
 
 *   **Action**: `com.android.server.startupservice.config.save`
-*   **Action**: `com.android.server.startupservice.config.apply`
 *   **Target package**: `com.m3.startup`
 
-아래 요청을 순서대로 대상 패키지 `com.m3.startup`에 전송합니다. 처음 두 요청은 값을 저장합니다. 마지막 요청에서 저장된 설정을 적용합니다.
+| Extra | 타입 | 필수 | 값 |
+| --- | --- | --- | --- |
+| `setting` | `String` | O | `option` |
+| `option_reset` | `Boolean` | O | `true` 초기화 예약, `false` 예약 추가 안 함 |
 
-| 순서 | Action | Extra |
-| --- | --- | --- |
-| 1. 미디어 볼륨 저장 | `com.android.server.startupservice.config.save` | `setting` (String) = `volume`, `volume_media` (Int) = `4` |
-| 2. Wi-Fi 알림 설정 저장 | `com.android.server.startupservice.config.save` | `setting` (String) = `wifi_open_noti`, `value` (Int) = `0` |
-| 3. 저장한 설정 일괄 적용 | `com.android.server.startupservice.config.apply` | 없음 |
+---
+
+### 파일 다운로드 API
+
+#### 파일 다운로드
+
+저장을 마치면 [StartUp 설정 저장 및 적용](#startup-설정-저장-및-적용)을 참고해 한 번에 적용합니다.
+
+예제 URL을 실제 파일 주소로 바꿉니다. 파일은 적용할 때 다운로드합니다. 서로 다른 파일 요청을 여러 건 저장할 수 있습니다.
+
+```kotlin
+sdk.saveStartUpConfig("file_download", Bundle().apply {
+    putString("file_url", "https://example.com/config.json")
+    putBoolean("file_rename", true)
+    putString("file_rename_value", "settings.json")
+})
+```
+
+**브로드캐스트 요청** (`config.save`, 저장만)
+
+*   **Action**: `com.android.server.startupservice.config.save`
+*   **Target package**: `com.m3.startup`
+
+| Extra | 타입 | 필수 | 값 |
+| --- | --- | --- | --- |
+| `setting` | `String` | O | `file_download` |
+| `file_url` | `String` | O | 다운로드할 파일 URL |
+| `file_path` | `String` | X | 저장 디렉터리. 생략하면 StartUp의 기본 디렉터리 |
+| `file_rename` | `Boolean` | X | `true`이면 이름을 바꿔 저장 |
+| `file_rename_value` | `String` | 조건부 | 이름을 바꿀 때 사용할 파일명 |
 
 ---
 
@@ -1671,7 +2099,7 @@ StartUp이 URL에서 OTA ZIP 파일을 다운로드한 뒤 M3OTA에 설치를 �
 
 > **M3OTA V11.2.7 호환 제한**: 이 URL 방식은 다운로드 후 설치를 시작할 수 없습니다. StartUp은 `.zip`을 뺀 파일명을 전달하지만 M3OTA V11.2.7은 그 이름을 그대로 사용합니다. 예를 들어 `update.zip`을 다운로드해도 `/sdcard/Download/update`를 찾으므로 파일을 찾지 못해 요청이 중단됩니다. URL 파일명 변경만으로는 해결되지 않습니다. [로컬 OTA 파일 요청](#로컬-ota-파일로-os-업데이트-요청-m3ota-broadcast)의 V11.2.7 예시처럼, 다운로드한 ZIP 파일명 전체를 `file_name`에 넣어 M3OTA에 별도로 요청하세요.
 
-**직접 Broadcast**
+**브로드캐스트 요청** (`system`)
 
 * **Action**: `com.android.server.startupservice.system`
 * **Target package**: `com.m3.startup`
@@ -1704,6 +2132,28 @@ context.sendBroadcast(request)
 설치 가능 여부와 배터리 제한, 재부팅 동작은 탑재된 M3OTA 버전 및 기기의 OS에 따릅니다.
 M3OTA가 적용하는 배터리 제한은 StartUp의 다운로드 시작 조건과 구분합니다.
 
+##### 저장 후 적용
+
+저장을 마치면 [StartUp 설정 저장 및 적용](#startup-설정-저장-및-적용)을 참고해 한 번에 적용합니다.
+
+예제 URL을 장치에 맞는 OTA 파일 주소로 바꿉니다. 적용할 때 URL 업데이트를 요청합니다.
+
+```kotlin
+sdk.saveStartUpConfig("ota_url", Bundle().apply {
+    putString("value", "https://example.com/update.zip")
+})
+```
+
+**브로드캐스트 요청** (`config.save`, 저장만)
+
+*   **Action**: `com.android.server.startupservice.config.save`
+*   **Target package**: `com.m3.startup`
+
+| Extra | 타입 | 필수 | 값 |
+| --- | --- | --- | --- |
+| `setting` | `String` | O | `ota_url` |
+| `value` | `String` | O | OS 업데이트 파일 URL |
+
 #### 로컬 OTA 파일로 OS 업데이트 요청 (M3OTA Broadcast)
 
 M3OTA는 단말기에 저장된 OTA ZIP 파일의 설치 요청 Broadcast를 받습니다.
@@ -1714,7 +2164,7 @@ M3OTA는 단말기에 저장된 OTA ZIP 파일의 설치 요청 Broadcast를 받
 
 확인된 OS 탑재 M3OTA 버전에서는 V11.2.7만 `update.zip`, 나머지는 `update`를 `file_name`에 전달합니다. OS 릴리즈 후 앱을 별도로 업데이트했다면 현재 설치된 버전을 기준으로 하세요.
 
-**직접 Broadcast**
+**브로드캐스트 요청**
 
 * **Action**: `com.m3.intent.action.UPDATE_PACKAGES`
 * **Target package**: `com.m3.m3ota`
@@ -1792,7 +2242,7 @@ M3Mobile.instance.disableFN()
 M3Mobile.instance.lockFN()
 ```
 
-**직접 Broadcast**
+**브로드캐스트 요청**
 
 *   **Action**: `com.m3.keytoolsl20.ACTION_CONTROL_FN_STATE`
 *   **Target package**: 지정하지 않음 (implicit broadcast)
@@ -1847,7 +2297,7 @@ M3Mobile.instance.setKeyFunction(
 적용한 뒤 Wake-Up을 순서대로 적용하며, 두 작업을 하나의 트랜잭션으로 롤백하지 않습니다.
 따라서 정상 반환은 두 설정의 실제 적용 성공을 보장하지 않습니다.
 
-**직접 Broadcast**
+**브로드캐스트 요청**
 
 *   **Action**: `com.m3.keytoolsl20.ACTION_SET_KEY`
 *   **Target package**: `com.m3.keytoolsl20`
@@ -1883,7 +2333,7 @@ M3Mobile.instance.disableRecentButton()
 
 단방향 요청이므로 각 호출 후 실제 내비게이션 버튼 동작을 확인해야 합니다.
 
-**직접 Broadcast**
+**브로드캐스트 요청**
 
 *   **Action**: `com.m3.keytoolsl20.ACTION_SET_KEY`
 *   **Target package**: `com.m3.keytoolsl20`
@@ -1914,7 +2364,7 @@ M3Mobile.instance.disableBackButton()
 Back 전용 API의 모델·KeyTool 버전 검사는 수행됩니다. 단방향 요청이므로 정상 반환은
 전송만 의미하며 실제 화면 Back 버튼의 동작까지 보장하지 않습니다.
 
-**직접 Broadcast**
+**브로드캐스트 요청**
 
 * **Action**: `com.m3.keytoolsl20.ACTION_SET_KEY`
 * **Target package**: `com.m3.keytoolsl20`
@@ -1960,7 +2410,7 @@ M3Mobile.instance.disableRightScanWakeUp()
 
 **SL20P 왼쪽**
 
-**직접 Broadcast**
+**브로드캐스트 요청**
 
 *   **Action**: `net.m3.keytool.WAKEUP_CONTROL_LEFT`
 *   **Target package**: `net.m3.keytool`
@@ -1975,7 +2425,7 @@ SL20P 왼쪽 스캔 키에만 사용합니다.
 
 **SL20P 오른쪽**
 
-**직접 Broadcast**
+**브로드캐스트 요청**
 
 *   **Action**: `net.m3.keytool.WAKEUP_CONTROL_RIGHT`
 *   **Target package**: `net.m3.keytool`
@@ -1990,7 +2440,7 @@ SL20P 오른쪽 스캔 키에만 사용합니다.
 
 **SM24**
 
-**직접 Broadcast**
+**브로드캐스트 요청**
 
 *   **Action**: `com.m3.keytoolsl20.ACTION_SET_KEY`
 *   **Target package**: `com.m3.keytoolsl20`
@@ -2034,7 +2484,7 @@ SDK는 두 비밀번호 값을 trim하지 않습니다. 현재 비밀번호가 �
 M3Mobile.instance.changeKioskAdminPassword(currentPassword, newPassword)
 ```
 
-**직접 Broadcast**
+**브로드캐스트 요청**
 
 *   **Action**: `com.m3.appcenter.ACTION_CHANGE_PASSWORD`
 *   **Target package**: `com.m3.appcenter`
@@ -2066,7 +2516,7 @@ M3Mobile.instance.setKeepAdminModeOnSleep(true)
 M3Mobile.instance.setKeepAdminModeOnSleep(false)
 ```
 
-**직접 Broadcast**
+**브로드캐스트 요청**
 
 *   **Action**: `com.m3.appcenter.ACTION_SET_KEEP_ADMIN_MODE_ON_SLEEP`
 *   **Target package**: `com.m3.appcenter`
@@ -2098,7 +2548,7 @@ AppCenter `2.2.0` 이상이 필요합니다.
 M3Mobile.instance.setDateTime(dateTime: LocalDateTime)
 ```
 
-**직접 Broadcast**
+**브로드캐스트 요청** (`system`, StartUp 저장 없이 적용)
 
 *   **Action**: `com.android.server.startupservice.system`
 *   **Target package**: 지정하지 않음 (implicit broadcast)
@@ -2124,7 +2574,7 @@ M3Mobile.instance.setDateTime(dateTime: LocalDateTime)
 M3Mobile.instance.setNtpServer(host: String)
 ```
 
-**직접 Broadcast**
+**브로드캐스트 요청** (`system`, StartUp 저장 없이 적용)
 
 *   **Action**: `com.android.server.startupservice.system`
 *   **Target package**: 지정하지 않음 (implicit broadcast)
@@ -2149,7 +2599,7 @@ M3Mobile.instance.setNtpServer(host: String)
 M3Mobile.instance.setTimeZone(timezone: String)
 ```
 
-**직접 Broadcast**
+**브로드캐스트 요청** (`system`, StartUp 저장 없이 적용)
 
 *   **Action**: `com.android.server.startupservice.system`
 *   **Target package**: 지정하지 않음 (implicit broadcast)
@@ -2173,7 +2623,7 @@ M3Mobile.instance.setTimeZone(timezone: String)
 M3Mobile.instance.getNtpServer(): String
 ```
 
-**직접 Broadcast**
+**브로드캐스트 요청**
 
 직접 명령 Broadcast를 지원하지 않습니다. 이 API는 Android 시스템 설정 또는 sticky system Broadcast를 직접 읽으며 명령 Broadcast를 보내지 않습니다.
 
@@ -2189,7 +2639,7 @@ M3Mobile.instance.getNtpServer(): String
 M3Mobile.instance.getNtpInterval(): Int
 ```
 
-**직접 Broadcast**
+**브로드캐스트 요청**
 
 직접 명령 Broadcast를 지원하지 않습니다. 이 API는 Android 시스템 설정 또는 sticky system Broadcast를 직접 읽으며 명령 Broadcast를 보내지 않습니다.
 
@@ -2204,7 +2654,7 @@ M3Mobile.instance.getNtpInterval(): Int
 M3Mobile.instance.getTimeZone(): String
 ```
 
-**직접 Broadcast**
+**브로드캐스트 요청**
 
 직접 명령 Broadcast를 지원하지 않습니다. 이 API는 Android 시스템 설정 또는 sticky system Broadcast를 직접 읽으며 명령 Broadcast를 보내지 않습니다.
 
@@ -2226,7 +2676,7 @@ USB 연결 모드를 MTP(Media Transfer Protocol)로 설정합니다.
 M3Mobile.instance.setUsbModeMtp()
 ```
 
-**직접 Broadcast**
+**브로드캐스트 요청** (`system`, StartUp 저장 없이 적용)
 
 *   **Action**: `com.android.server.startupservice.system`
 *   **Target package**: 지정하지 않음 (implicit broadcast)
@@ -2250,7 +2700,7 @@ USB 연결 모드를 RNDIS(USB 테더링)로 설정합니다.
 M3Mobile.instance.setUsbModeRndis()
 ```
 
-**직접 Broadcast**
+**브로드캐스트 요청** (`system`, StartUp 저장 없이 적용)
 
 *   **Action**: `com.android.server.startupservice.system`
 *   **Target package**: 지정하지 않음 (implicit broadcast)
@@ -2274,7 +2724,7 @@ USB 연결 모드를 MIDI로 설정합니다.
 M3Mobile.instance.setUsbModeMidi()
 ```
 
-**직접 Broadcast**
+**브로드캐스트 요청** (`system`, StartUp 저장 없이 적용)
 
 *   **Action**: `com.android.server.startupservice.system`
 *   **Target package**: 지정하지 않음 (implicit broadcast)
@@ -2298,7 +2748,7 @@ USB 연결 모드를 PTP(Picture Transfer Protocol)로 설정합니다.
 M3Mobile.instance.setUsbModePtp()
 ```
 
-**직접 Broadcast**
+**브로드캐스트 요청** (`system`, StartUp 저장 없이 적용)
 
 *   **Action**: `com.android.server.startupservice.system`
 *   **Target package**: 지정하지 않음 (implicit broadcast)
@@ -2322,7 +2772,7 @@ USB 데이터 연결을 비활성화합니다 (충전 전용).
 M3Mobile.instance.setUsbModeNone()
 ```
 
-**직접 Broadcast**
+**브로드캐스트 요청** (`system`, StartUp 저장 없이 적용)
 
 *   **Action**: `com.android.server.startupservice.system`
 *   **Target package**: 지정하지 않음 (implicit broadcast)
@@ -2352,7 +2802,7 @@ M3Mobile.instance.setSdUsbStorageMountingBlocked(false)
 M3Mobile.instance.setSdUsbStorageMountingBlocked(true, "com.example.USB_RESULT")
 ```
 
-**직접 Broadcast**
+**브로드캐스트 요청** (`system`, StartUp 저장 없이 적용)
 
 *   **Action**: `com.android.server.startupservice.system`
 *   **Target package**: 지정하지 않음 (implicit broadcast)
@@ -2397,7 +2847,7 @@ StartUp 6.9.0의 Broadcast 수신 경로는 요청용 USB 설정을 활성화하
 M3Mobile.instance.getCurrentUsbModes(): List<String>
 ```
 
-**직접 Broadcast**
+**브로드캐스트 요청**
 
 직접 명령 Broadcast를 지원하지 않습니다. 이 API는 Android 시스템 설정 또는 sticky system Broadcast를 직접 읽으며 명령 Broadcast를 보내지 않습니다.
 
@@ -2423,7 +2873,7 @@ M3Mobile.instance.getWifiMac(): String
 M3Mobile.instance.getWifiMac(callback: RequestCallback<String>): Job
 ```
 
-**직접 Broadcast**
+**브로드캐스트 요청** (`system`)
 
 *   **Action**: `com.android.server.startupservice.system`
 *   **Target package**: 지정하지 않음 (implicit broadcast)
@@ -2488,7 +2938,7 @@ BroadcastReceiver receiver = new BroadcastReceiver() {
 };
 ```
 
-**직접 Broadcast**
+**브로드캐스트 요청** (`system`)
 
 *   **Action**: `com.android.server.startupservice.system`
 *   **Target package**: 지정하지 않음 (implicit broadcast)
@@ -2524,7 +2974,7 @@ M3Mobile.instance.setWifiEnabled(true)
 M3Mobile.instance.setWifiEnabled(false)
 ```
 
-**직접 Broadcast**
+**브로드캐스트 요청** (`system`, StartUp 저장 없이 적용)
 
 *   **Action**: `com.android.server.startupservice.system`
 *   **Target package**: 지정하지 않음 (implicit broadcast)
@@ -2549,7 +2999,7 @@ M3Mobile.instance.enableCaptivePortalDetection()
 M3Mobile.instance.disableCaptivePortalDetection()
 ```
 
-**직접 Broadcast**
+**브로드캐스트 요청** (`config`, 레거시, StartUp 저장 없이 적용)
 
 *   **Action**: `com.android.server.startupservice.config`
 *   **Target package**: 지정하지 않음 (implicit broadcast)
@@ -2561,6 +3011,25 @@ M3Mobile.instance.disableCaptivePortalDetection()
 
 > 단방향 요청입니다. Broadcast 전송은 실제 설정 적용 성공을 보장하지 않습니다. MDM에서 적용 상태를 별도로 확인하세요.
 
+##### 저장 후 적용
+
+저장을 마치면 [StartUp 설정 저장 및 적용](#startup-설정-저장-및-적용)을 참고해 한 번에 적용합니다.
+
+```kotlin
+sdk.saveStartUpConfig("captive_portal", Bundle().apply {
+    putInt("value", 1)
+})
+```
+
+**브로드캐스트 요청** (`config.save`, 저장만)
+
+*   **Action**: `com.android.server.startupservice.config.save`
+*   **Target package**: `com.m3.startup`
+
+| Extra | 타입 | 필수 | 값 |
+| --- | --- | --- | --- |
+| `setting` | `String` | O | `captive_portal` |
+| `value` | `Int` | O | `0` 끄기, `1` 켜기 |
 
 #### 주파수 대역 제어 (Frequency Band Control)
 
@@ -2575,7 +3044,7 @@ M3Mobile.instance.allowOnly2_4GHzWifiFrequencyBand()   // 2.4GHz 대역만 허�
 M3Mobile.instance.allowOnly5GHzWifiFrequencyBand()     // 5GHz 대역만 허용
 ```
 
-**직접 Broadcast**
+**브로드캐스트 요청** (`config`, 레거시, StartUp 저장 없이 적용)
 
 *   **Action**: `com.android.server.startupservice.config`
 *   **Target package**: 지정하지 않음 (implicit broadcast)
@@ -2587,6 +3056,25 @@ M3Mobile.instance.allowOnly5GHzWifiFrequencyBand()     // 5GHz 대역만 허용
 
 > 단방향 요청입니다. Broadcast 전송은 실제 설정 적용 성공을 보장하지 않습니다. MDM에서 적용 상태를 별도로 확인하세요.
 
+##### 저장 후 적용
+
+저장을 마치면 [StartUp 설정 저장 및 적용](#startup-설정-저장-및-적용)을 참고해 한 번에 적용합니다.
+
+```kotlin
+sdk.saveStartUpConfig("wifi_freq_band", Bundle().apply {
+    putInt("value", 0)
+})
+```
+
+**브로드캐스트 요청** (`config.save`, 저장만)
+
+*   **Action**: `com.android.server.startupservice.config.save`
+*   **Target package**: `com.m3.startup`
+
+| Extra | 타입 | 필수 | 값 |
+| --- | --- | --- | --- |
+| `setting` | `String` | O | `wifi_freq_band` |
+| `value` | `Int` | O | `0` 전체, `1` 2.4 GHz, `2` 5 GHz |
 
 #### Wi-Fi 국가 코드 설정
 
@@ -2601,7 +3089,7 @@ Wi-Fi 국가 코드를 설정합니다.
 M3Mobile.instance.setWifiCountry(countryCode: String)
 ```
 
-**직접 Broadcast**
+**브로드캐스트 요청** (`config`, 레거시, StartUp 저장 없이 적용)
 
 *   **Action**: `com.android.server.startupservice.config`
 *   **Target package**: 지정하지 않음 (implicit broadcast)
@@ -2613,6 +3101,25 @@ M3Mobile.instance.setWifiCountry(countryCode: String)
 
 > 단방향 요청입니다. Broadcast 전송은 실제 설정 적용 성공을 보장하지 않습니다. MDM에서 적용 상태를 별도로 확인하세요.
 
+##### 저장 후 적용
+
+저장을 마치면 [StartUp 설정 저장 및 적용](#startup-설정-저장-및-적용)을 참고해 한 번에 적용합니다.
+
+```kotlin
+sdk.saveStartUpConfig("wifi_country_code", Bundle().apply {
+    putString("value", "KR")
+})
+```
+
+**브로드캐스트 요청** (`config.save`, 저장만)
+
+*   **Action**: `com.android.server.startupservice.config.save`
+*   **Target package**: `com.m3.startup`
+
+| Extra | 타입 | 필수 | 값 |
+| --- | --- | --- | --- |
+| `setting` | `String` | O | `wifi_country_code` |
+| `value` | `String` | O | 두 글자 국가 코드. 예: `KR` |
 
 #### 개방형 네트워크 알림 (Open Network Notification)
 
@@ -2625,7 +3132,7 @@ M3Mobile.instance.enableOpenNetworkNotification()
 M3Mobile.instance.disableOpenNetworkNotification()
 ```
 
-**직접 Broadcast**
+**브로드캐스트 요청** (`config`, 레거시, StartUp 저장 없이 적용)
 
 *   **Action**: `com.android.server.startupservice.config`
 *   **Target package**: 지정하지 않음 (implicit broadcast)
@@ -2637,6 +3144,25 @@ M3Mobile.instance.disableOpenNetworkNotification()
 
 > 단방향 요청입니다. Broadcast 전송은 실제 설정 적용 성공을 보장하지 않습니다. MDM에서 적용 상태를 별도로 확인하세요.
 
+##### 저장 후 적용
+
+저장을 마치면 [StartUp 설정 저장 및 적용](#startup-설정-저장-및-적용)을 참고해 한 번에 적용합니다.
+
+```kotlin
+sdk.saveStartUpConfig("wifi_open_noti", Bundle().apply {
+    putInt("value", 0)
+})
+```
+
+**브로드캐스트 요청** (`config.save`, 저장만)
+
+*   **Action**: `com.android.server.startupservice.config.save`
+*   **Target package**: `com.m3.startup`
+
+| Extra | 타입 | 필수 | 값 |
+| --- | --- | --- | --- |
+| `setting` | `String` | O | `wifi_open_noti` |
+| `value` | `Int` | O | `0` 끄기, `1` 켜기 |
 
 #### 로밍 구성 (Roaming Configuration)
 
@@ -2660,7 +3186,7 @@ Wi-Fi 로밍 파라미터를 설정합니다.
 M3Mobile.instance.setRoamingTrigger(index: Int)
 ```
 
-**직접 Broadcast**
+**브로드캐스트 요청** (`config`, 레거시, StartUp 저장 없이 적용)
 
 *   **Action**: `com.android.server.startupservice.config`
 *   **Target package**: 지정하지 않음 (implicit broadcast)
@@ -2672,6 +3198,27 @@ M3Mobile.instance.setRoamingTrigger(index: Int)
 
 > 단방향 요청입니다. Broadcast 전송은 실제 설정 적용 성공을 보장하지 않습니다. MDM에서 적용 상태를 별도로 확인하세요.
 
+###### 저장 후 적용
+
+저장을 마치면 [StartUp 설정 저장 및 적용](#startup-설정-저장-및-적용)을 참고해 한 번에 적용합니다.
+
+SL20, SL20K, SL20P는 모델에 맞는 값을 직접 받습니다. 예제는 인덱스를 쓰는 모델을 기준으로 합니다.
+
+```kotlin
+sdk.saveStartUpConfig("wifi_roam_trigger", Bundle().apply {
+    putString("value", "1")
+})
+```
+
+**브로드캐스트 요청** (`config.save`, 저장만)
+
+*   **Action**: `com.android.server.startupservice.config.save`
+*   **Target package**: `com.m3.startup`
+
+| Extra | 타입 | 필수 | 값 |
+| --- | --- | --- | --- |
+| `setting` | `String` | O | `wifi_roam_trigger` |
+| `value` | `String` | O | 모델에 맞는 로밍 트리거 설정값을 문자열로 전달 |
 
 ##### 로밍 델타 설정
 
@@ -2690,7 +3237,7 @@ M3Mobile.instance.setRoamingTrigger(index: Int)
 M3Mobile.instance.setRoamingDelta(index: Int)
 ```
 
-**직접 Broadcast**
+**브로드캐스트 요청** (`config`, 레거시, StartUp 저장 없이 적용)
 
 *   **Action**: `com.android.server.startupservice.config`
 *   **Target package**: 지정하지 않음 (implicit broadcast)
@@ -2702,6 +3249,49 @@ M3Mobile.instance.setRoamingDelta(index: Int)
 
 > 단방향 요청입니다. Broadcast 전송은 실제 설정 적용 성공을 보장하지 않습니다. MDM에서 적용 상태를 별도로 확인하세요.
 
+###### 저장 후 적용
+
+저장을 마치면 [StartUp 설정 저장 및 적용](#startup-설정-저장-및-적용)을 참고해 한 번에 적용합니다.
+
+SL20, SL20K, SL20P는 모델에 맞는 값을 직접 받습니다. 예제는 인덱스를 쓰는 모델을 기준으로 합니다.
+
+```kotlin
+sdk.saveStartUpConfig("wifi_roam_delta", Bundle().apply {
+    putString("value", "2")
+})
+```
+
+**브로드캐스트 요청** (`config.save`, 저장만)
+
+*   **Action**: `com.android.server.startupservice.config.save`
+*   **Target package**: `com.m3.startup`
+
+| Extra | 타입 | 필수 | 값 |
+| --- | --- | --- | --- |
+| `setting` | `String` | O | `wifi_roam_delta` |
+| `value` | `String` | O | 모델에 맞는 로밍 델타 설정값을 문자열로 전달 |
+
+##### 로밍 주기 설정
+
+저장을 마치면 [StartUp 설정 저장 및 적용](#startup-설정-저장-및-적용)을 참고해 한 번에 적용합니다.
+
+인덱스를 쓰는 모델에서 `"6"`은 30초입니다. SL20, SL20K, SL20P는 모델에 맞는 값을 직접 받습니다.
+
+```kotlin
+sdk.saveStartUpConfig("wifi_roam_period", Bundle().apply {
+    putString("value", "6")
+})
+```
+
+**브로드캐스트 요청** (`config.save`, 저장만)
+
+*   **Action**: `com.android.server.startupservice.config.save`
+*   **Target package**: `com.m3.startup`
+
+| Extra | 타입 | 필수 | 값 |
+| --- | --- | --- | --- |
+| `setting` | `String` | O | `wifi_roam_period` |
+| `value` | `String` | O | 모델에 맞는 로밍 주기를 문자열로 전달 |
 
 #### Wi-Fi 절전 정책 (Wi-Fi Sleep Policy)
 
@@ -2715,7 +3305,7 @@ M3Mobile.instance.setWifiSleepPolicyPluggedOnly()   // 충전 중일 때만 켜�
 M3Mobile.instance.setWifiSleepPolicyAlways()        // 화면이 꺼지면 절전 모드 허용
 ```
 
-**직접 Broadcast**
+**브로드캐스트 요청** (`config`, 레거시, StartUp 저장 없이 적용)
 
 *   **Action**: `com.android.server.startupservice.config`
 *   **Target package**: 지정하지 않음 (implicit broadcast)
@@ -2727,6 +3317,25 @@ M3Mobile.instance.setWifiSleepPolicyAlways()        // 화면이 꺼지면 절�
 
 > 단방향 요청입니다. Broadcast 전송은 실제 설정 적용 성공을 보장하지 않습니다. MDM에서 적용 상태를 별도로 확인하세요.
 
+##### 저장 후 적용
+
+저장을 마치면 [StartUp 설정 저장 및 적용](#startup-설정-저장-및-적용)을 참고해 한 번에 적용합니다.
+
+```kotlin
+sdk.saveStartUpConfig("wifi_sleep", Bundle().apply {
+    putInt("value", 0)
+})
+```
+
+**브로드캐스트 요청** (`config.save`, 저장만)
+
+*   **Action**: `com.android.server.startupservice.config.save`
+*   **Target package**: `com.m3.startup`
+
+| Extra | 타입 | 필수 | 값 |
+| --- | --- | --- | --- |
+| `setting` | `String` | O | `wifi_sleep` |
+| `value` | `Int` | O | `0` 안 함, `1` 충전 중만, `2` 항상 |
 
 #### Wi-Fi 안정성 (Wi-Fi Stability)
 
@@ -2740,7 +3349,7 @@ M3Mobile.instance.setWifiStabilityNormal() // 균형 모드
 M3Mobile.instance.setWifiStabilityHigh()   // 성능 중심 (배터리 소모 증가)
 ```
 
-**직접 Broadcast**
+**브로드캐스트 요청** (`config`, 레거시, StartUp 저장 없이 적용)
 
 *   **Action**: `com.android.server.startupservice.config`
 *   **Target package**: 지정하지 않음 (implicit broadcast)
@@ -2752,6 +3361,25 @@ M3Mobile.instance.setWifiStabilityHigh()   // 성능 중심 (배터리 소모 �
 
 > 단방향 요청입니다. Broadcast 전송은 실제 설정 적용 성공을 보장하지 않습니다. MDM에서 적용 상태를 별도로 확인하세요.
 
+##### 저장 후 적용
+
+저장을 마치면 [StartUp 설정 저장 및 적용](#startup-설정-저장-및-적용)을 참고해 한 번에 적용합니다.
+
+```kotlin
+sdk.saveStartUpConfig("wifi_stability", Bundle().apply {
+    putInt("value", 1)
+})
+```
+
+**브로드캐스트 요청** (`config.save`, 저장만)
+
+*   **Action**: `com.android.server.startupservice.config.save`
+*   **Target package**: `com.m3.startup`
+
+| Extra | 타입 | 필수 | 값 |
+| --- | --- | --- | --- |
+| `setting` | `String` | O | `wifi_stability` |
+| `value` | `Int` | O | `1` 일반, `2` 높음 |
 
 #### Wi-Fi 채널 설정
 
@@ -2766,7 +3394,7 @@ M3Mobile.instance.setWifiStabilityHigh()   // 성능 중심 (배터리 소모 �
 M3Mobile.instance.setWifiChannel(vararg channels: Int)
 ```
 
-**직접 Broadcast**
+**브로드캐스트 요청** (`config`, 레거시, StartUp 저장 없이 적용)
 
 *   **Action**: `com.android.server.startupservice.config`
 *   **Target package**: 지정하지 않음 (implicit broadcast)
@@ -2778,6 +3406,25 @@ M3Mobile.instance.setWifiChannel(vararg channels: Int)
 
 > 단방향 요청입니다. Broadcast 전송은 실제 설정 적용 성공을 보장하지 않습니다. MDM에서 적용 상태를 별도로 확인하세요.
 
+##### 저장 후 적용
+
+저장을 마치면 [StartUp 설정 저장 및 적용](#startup-설정-저장-및-적용)을 참고해 한 번에 적용합니다.
+
+```kotlin
+sdk.saveStartUpConfig("wifi_channel", Bundle().apply {
+    putStringArray("value", arrayOf("1", "6", "11"))
+})
+```
+
+**브로드캐스트 요청** (`config.save`, 저장만)
+
+*   **Action**: `com.android.server.startupservice.config.save`
+*   **Target package**: `com.m3.startup`
+
+| Extra | 타입 | 필수 | 값 |
+| --- | --- | --- | --- |
+| `setting` | `String` | O | `wifi_channel` |
+| `value` | `String[]` | O | 채널 번호의 문자열 배열 |
 
 #### 네트워크 관리 (Network Management)
 
@@ -2793,7 +3440,7 @@ Wi-Fi 액세스 포인트(AP)를 구성합니다.
 M3Mobile.instance.setAccessPoint(accessPoint: AccessPoint)
 ```
 
-**직접 Broadcast**
+**브로드캐스트 요청** (`system`, StartUp 저장 없이 적용)
 
 *   **Action**: `com.android.server.startupservice.system`
 *   **Target package**: 지정하지 않음 (implicit broadcast)
@@ -2828,7 +3475,7 @@ M3Mobile.instance.setAccessPoint(accessPoint: AccessPoint)
 M3Mobile.instance.clearSavedWifiNetworks()
 ```
 
-**직접 Broadcast**
+**브로드캐스트 요청** (`system`, StartUp 저장 없이 적용)
 
 *   **Action**: `com.android.server.startupservice.system`
 *   **Target package**: 지정하지 않음 (implicit broadcast)
@@ -2852,7 +3499,7 @@ M3Mobile.instance.clearSavedWifiNetworks()
 M3Mobile.instance.removeWifiNetwork(ssid: String)
 ```
 
-**직접 Broadcast**
+**브로드캐스트 요청** (`system`, StartUp 저장 없이 적용)
 
 *   **Action**: `com.android.server.startupservice.system`
 *   **Target package**: 지정하지 않음 (implicit broadcast)
@@ -2880,7 +3527,7 @@ M3Mobile.instance.removeWifiNetwork(ssid: String)
 M3Mobile.instance.getRoamingThreshold(): Int
 ```
 
-**직접 Broadcast**
+**브로드캐스트 요청**
 
 직접 명령 Broadcast를 지원하지 않습니다. 이 API는 Android 시스템 설정 또는 sticky system Broadcast를 직접 읽으며 명령 Broadcast를 보내지 않습니다.
 
@@ -2896,7 +3543,7 @@ M3Mobile.instance.getRoamingThreshold(): Int
 M3Mobile.instance.getRoamingDelta(): Int
 ```
 
-**직접 Broadcast**
+**브로드캐스트 요청**
 
 직접 명령 Broadcast를 지원하지 않습니다. 이 API는 Android 시스템 설정 또는 sticky system Broadcast를 직접 읽으며 명령 Broadcast를 보내지 않습니다.
 
@@ -2915,7 +3562,7 @@ M3Mobile.instance.getRoamingDelta(): Int
 M3Mobile.instance.getWifiFrequencyBand(): Int
 ```
 
-**직접 Broadcast**
+**브로드캐스트 요청**
 
 직접 명령 Broadcast를 지원하지 않습니다. 이 API는 Android 시스템 설정 또는 sticky system Broadcast를 직접 읽으며 명령 Broadcast를 보내지 않습니다.
 
@@ -2931,6 +3578,6 @@ M3Mobile.instance.getWifiFrequencyBand(): Int
 M3Mobile.instance.getWifiCountryCode(): String
 ```
 
-**직접 Broadcast**
+**브로드캐스트 요청**
 
 직접 명령 Broadcast를 지원하지 않습니다. 이 API는 Android 시스템 설정 또는 sticky system Broadcast를 직접 읽으며 명령 Broadcast를 보내지 않습니다.

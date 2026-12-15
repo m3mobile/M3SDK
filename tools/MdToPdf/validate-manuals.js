@@ -143,7 +143,7 @@ function validateLeafApiSections(manual) {
     (heading) =>
       heading.index > apiHeading.index &&
       heading.index < apiEnd &&
-      (heading.level === 4 || heading.level === 5),
+      heading.level >= 4,
   );
 
   if (apiHeadings.length === 0) {
@@ -162,9 +162,9 @@ function validateLeafApiSections(manual) {
     if (hasChild) continue;
 
     const section = plain.slice(heading.index, end);
-    if (!/\*\*(직접 Broadcast|Direct Broadcast)\*\*/.test(section)) {
+    if (!/\*\*(브로드캐스트 요청|Broadcast Request)\*\*/.test(section)) {
       fail(
-        `${manual.relativePath}: leaf API section has no direct Broadcast status: ${heading.text}`,
+        `${manual.relativePath}: leaf API section has no Broadcast Request status: ${heading.text}`,
       );
     }
   }
@@ -172,7 +172,7 @@ function validateLeafApiSections(manual) {
 
 function directBlocks(content) {
   const plain = markdownWithoutFencedCode(content);
-  const marker = /\*\*(직접 Broadcast|Direct Broadcast)\*\*/g;
+  const marker = /\*\*(브로드캐스트 요청|Broadcast Request)\*\*/g;
   const matches = [...plain.matchAll(marker)];
 
   return matches.map((match, index) => {
@@ -206,7 +206,7 @@ function contractSignatures(manual) {
         );
 
       if (!hasAction && !unsupported) {
-        fail(`${manual.relativePath}: direct Broadcast block has no action or unsupported reason`);
+        fail(`${manual.relativePath}: Broadcast Request block has no action or unsupported reason`);
       }
 
       return JSON.stringify({
