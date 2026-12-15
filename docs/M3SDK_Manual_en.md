@@ -1,8 +1,8 @@
 # M3 SDK Manual
 
-**Manual version: 2.4.1 · SDK version: 2.4.1**
+**Manual version: 2.5.0-r2 / SDK version: 2.5.0**
 
-PDF download: [M3SDK_Manual_en_v2.4.1.pdf](https://github.com/m3mobile/M3SDK/releases/download/2.4.1/M3SDK_Manual_en_v2.4.1.pdf)
+Published PDF download (2.5.0): [M3SDK_Manual_en_v2.5.0.pdf](https://github.com/m3mobile/M3SDK/releases/download/2.5.0/M3SDK_Manual_en_v2.5.0.pdf)
 
 The M3 SDK provides a set of APIs to configure and control M3 Mobile devices.
 
@@ -14,6 +14,7 @@ The M3 SDK provides a set of APIs to configure and control M3 Mobile devices.
 - [Basic Usage](#basic-usage)
   - [Accessing APIs](#accessing-apis)
   - [Strict Mode and Exception Handling](#strict-mode-and-exception-handling)
+  - [Save and apply StartUp configuration](#save-and-apply-startup-configuration)
 - [API](#api)
   - [Airplane Mode API](#airplane-mode-api)
     - [Turn on Airplane Mode](#turn-on-airplane-mode)
@@ -37,6 +38,12 @@ The M3 SDK provides a set of APIs to configure and control M3 Mobile devices.
     - [Lock Status Bar Expansion](#lock-status-bar-expansion)
     - [Unlock Status Bar Expansion](#unlock-status-bar-expansion)
     - [Get Bluetooth MAC Address](#get-bluetooth-mac-address)
+    - [Set Location Mode](#set-location-mode)
+    - [Set Default Home App](#set-default-home-app)
+    - [Set Keyboard Display and Designated Input Methods](#set-keyboard-display-and-designated-input-methods)
+    - [Set Bluetooth State](#set-bluetooth-state)
+    - [Set Touch Mode](#set-touch-mode)
+    - [Set Installation and Setup Options](#set-installation-and-setup-options)
   - [Language API](#language-api)
     - [Set Language](#set-language)
   - [Network API](#network-api)
@@ -63,6 +70,8 @@ The M3 SDK provides a set of APIs to configure and control M3 Mobile devices.
     - [Floating Scanner Button UI](#floating-scanner-button-ui)
   - [StartUp Setting API](#startup-setting-api)
     - [Reset StartUp Settings](#reset-startup-settings)
+  - [File Download API](#file-download-api)
+    - [Download a File](#download-a-file)
   - [OTA Update (Broadcast)](#ota-update-broadcast)
     - [Request an OS Update from a URL (Broadcast)](#request-an-os-update-from-a-url-broadcast)
     - [Install a Local OTA ZIP with M3OTA (Broadcast)](#install-a-local-ota-zip-with-m3ota-broadcast)
@@ -101,6 +110,7 @@ The M3 SDK provides a set of APIs to configure and control M3 Mobile devices.
     - [Roaming Configuration](#roaming-configuration)
       - [Set Roaming Trigger](#set-roaming-trigger)
       - [Set Roaming Delta](#set-roaming-delta)
+      - [Set Roaming Period](#set-roaming-period)
     - [Wi-Fi Sleep Policy](#wi-fi-sleep-policy)
     - [Wi-Fi Stability](#wi-fi-stability)
     - [Set Wi-Fi Channels](#set-wi-fi-channels)
@@ -117,8 +127,10 @@ The M3 SDK provides a set of APIs to configure and control M3 Mobile devices.
 ## Requirements
 
 *   **Min SDK Version**: 24 (Android 7.0)
-*   **Kotlin Version**: 1.8
-*   **JDK Version**: 1.8
+*   **SDK Kotlin language version**: 1.8
+*   **Kotlin Gradle plugin used by the published sample**: 2.0.21
+*   **JDK used to run Gradle for the published sample**: 17
+*   **Java/Kotlin compilation target**: JVM 1.8
 
 ## Installation
 
@@ -144,14 +156,14 @@ Add the module dependency to your application's `build.gradle` file.
 ```kotlin
 // Kotlin
 dependencies {
-    implementation("com.github.m3mobile:M3SDK:2.4.1")
+    implementation("com.github.m3mobile:M3SDK:2.5.0")
 }
 ```
 
 ```groovy
 // Groovy
 dependencies {
-    implementation "com.github.m3mobile:M3SDK:2.4.1"
+    implementation "com.github.m3mobile:M3SDK:2.5.0"
 }
 ```
 
@@ -209,9 +221,9 @@ To enable Strict Mode, add the following `<meta-data>` tag to your application's
 It's recommended to enable Strict Mode during development and testing to catch potential issues early. For production environments, consider if silent failure or explicit exception handling is more suitable for your application's error strategy.
 
 
-**Common Direct Broadcast Examples**
+**Common Broadcast Request Examples**
 
-Use the action, target package, and typed extras shown in each API's `Direct Broadcast` table. In an MDM console such as AirWatch or SOTI, enter the same values in the corresponding broadcast fields.
+To send a broadcast without calling an SDK method, use the action, target package, and typed extras in the API's `Broadcast Request` table. In an MDM console such as AirWatch or SOTI, enter the same values in the corresponding broadcast fields.
 
 ```kotlin
 // Implicit broadcast
@@ -226,6 +238,45 @@ val explicitRequest = Intent("ACTION_FROM_THIS_MANUAL")
 context.sendBroadcast(explicitRequest)
 ```
 ---
+
+### Save and apply StartUp configuration
+
+Use the following requests for new integrations.
+
+- **Apply a group of settings.** Save each setting with `config.save`, then send `config.apply` once when you're ready to apply them. In the SDK, use `saveStartUpConfig` / `applyStartUpConfig` in Kotlin or `SaveStartUpConfig` / `ApplyStartUpConfig` in C#.
+- **Request a system operation.** For operations that support `system`, send a `system` broadcast with `setting` and the required Bundle extras.
+
+Use `config` for **legacy compatibility** with existing integrations.
+
+The save and apply APIs require **M3SDK 2.5.0 and StartUp V6.10.0 or later**. If StartUp is older or its version cannot be read, the SDK throws `UnsatisfiedVersionException` before sending the request regardless of strict mode. Feature support depends on the device model and StartUp version.
+
+This example saves a media volume of 4 and the setting for turning off notifications for open Wi-Fi networks. The device values stay the same after saving. One apply request applies both settings. Use the same initialization for `sdk` in Android or `config` in Xamarin when following the feature examples.
+
+On StartUp V6.10.0, `config.fin` and `config.apply` use the same apply path. Applying can also run work stored by the app UI, OEMConfig, or other SDK callers. Applying again reruns the saved list. Check the results in the device settings.
+
+```kotlin
+import android.os.Bundle
+import net.m3mobile.sdk.M3Mobile
+
+val sdk = M3Mobile.instance
+sdk.saveStartUpConfig("volume", Bundle().apply { putInt("volume_media", 4) })
+sdk.saveStartUpConfig("wifi_open_noti", Bundle().apply { putInt("value", 0) })
+sdk.applyStartUpConfig()
+```
+
+**Broadcast Request** (`config.save` → `config.apply`, save then apply)
+
+*   **Action**: `com.android.server.startupservice.config.save`
+*   **Action**: `com.android.server.startupservice.config.apply`
+*   **Target package**: `com.m3.startup`
+
+Send these requests in order to the target package `com.m3.startup`. The first two requests save values. The last request applies the saved configuration.
+
+| Step | Action | Extras |
+| --- | --- | --- |
+| 1. Save media volume | `com.android.server.startupservice.config.save` | `setting` (String) = `volume`, `volume_media` (Int) = `4` |
+| 2. Save Wi-Fi notification setting | `com.android.server.startupservice.config.save` | `setting` (String) = `wifi_open_noti`, `value` (Int) = `0` |
+| 3. Apply saved settings once | `com.android.server.startupservice.config.apply` | None |
 
 ## API
 
@@ -243,7 +294,7 @@ Turns on airplane mode.
 M3Mobile.instance.turnOnAirplaneMode()
 ```
 
-**Direct Broadcast**
+**Broadcast Request** (`system`, apply without saving to StartUp)
 
 *   **Action**: `com.android.server.startupservice.system`
 *   **Target package**: Not set (implicit broadcast)
@@ -255,6 +306,25 @@ M3Mobile.instance.turnOnAirplaneMode()
 
 > This is a one-way request. Sending the broadcast does not guarantee that the setting was applied. Verify the resulting state separately in the MDM.
 
+##### Save and apply later
+
+When you finish saving settings, call apply once as shown in [Save and apply StartUp configuration](#save-and-apply-startup-configuration).
+
+```kotlin
+sdk.saveStartUpConfig("etc", Bundle().apply {
+    putInt("etc_airplane", 1)
+})
+```
+
+**Broadcast Request** (`config.save`, save only)
+
+*   **Action**: `com.android.server.startupservice.config.save`
+*   **Target package**: `com.m3.startup`
+
+| Extra | Type | Required | Value |
+| --- | --- | --- | --- |
+| `setting` | `String` | O | `etc` |
+| `etc_airplane` | `Int` | O | `0` off, `1` on |
 
 #### Turn off Airplane Mode
 
@@ -266,7 +336,7 @@ Turns off airplane mode.
 M3Mobile.instance.turnOffAirplaneMode()
 ```
 
-**Direct Broadcast**
+**Broadcast Request** (`system`, apply without saving to StartUp)
 
 *   **Action**: `com.android.server.startupservice.system`
 *   **Target package**: Not set (implicit broadcast)
@@ -278,6 +348,7 @@ M3Mobile.instance.turnOffAirplaneMode()
 
 > This is a one-way request. Sending the broadcast does not guarantee that the setting was applied. Verify the resulting state separately in the MDM.
 
+See [Turn on Airplane Mode](#turn-on-airplane-mode) to save the setting to turn airplane mode off.
 
 ---
 
@@ -313,7 +384,7 @@ M3Mobile.instance.installLocalApk(
 Use the two-parameter overload when only same-version reinstall support is needed on StartUp 6.8.1.
 The three-parameter overload always requires StartUp 6.8.2, even when `launchAfterInstall` is `false`.
 
-**Direct Broadcast**
+**Broadcast Request** (`system`)
 
 *   **Action**: `com.android.server.startupservice.system`
 *   **Target package**: Not set (implicit broadcast)
@@ -362,7 +433,7 @@ It does not launch when download or installation fails, the package name is unav
 same-version installation is skipped. Verify the StartUp notification and logs, the installed
 package, and the launched screen.
 
-**Direct Broadcast**
+**Broadcast Request** (`system`)
 
 *   **Action**: `com.android.server.startupservice.system`
 *   **Target package**: Not set (implicit broadcast)
@@ -392,7 +463,7 @@ Enables a specified application package.
 M3Mobile.instance.enableApp(packageName: String)
 ```
 
-**Direct Broadcast**
+**Broadcast Request** (`system`, apply without saving to StartUp)
 
 *   **Action**: `com.android.server.startupservice.system`
 *   **Target package**: Not set (implicit broadcast)
@@ -418,7 +489,7 @@ Disables a specified application package.
 M3Mobile.instance.disableApp(packageName: String)
 ```
 
-**Direct Broadcast**
+**Broadcast Request** (`system`, apply without saving to StartUp)
 
 *   **Action**: `com.android.server.startupservice.system`
 *   **Target package**: Not set (implicit broadcast)
@@ -447,7 +518,7 @@ Enables and runs a specified application package.
 M3Mobile.instance.runApp(packageName: String)
 ```
 
-**Direct Broadcast**
+**Broadcast Request** (`system`, apply without saving to StartUp)
 
 *   **Action**: `com.android.server.startupservice.system`
 *   **Target package**: Not set (implicit broadcast)
@@ -480,7 +551,7 @@ Enables, runs, and pins a specified application package.
 M3Mobile.instance.runAndPinApp(packageName: String)
 ```
 
-**Direct Broadcast**
+**Broadcast Request** (`system`, apply without saving to StartUp)
 
 *   **Action**: `com.android.server.startupservice.system`
 *   **Target package**: Not set (implicit broadcast)
@@ -516,7 +587,7 @@ Sets the media volume level.
 M3Mobile.instance.setMediaVolume(value: Int)
 ```
 
-**Direct Broadcast**
+**Broadcast Request** (`config`, legacy, apply without saving to StartUp)
 
 *   **Action**: `com.android.server.startupservice.config`
 *   **Target package**: Not set (implicit broadcast)
@@ -528,6 +599,27 @@ M3Mobile.instance.setMediaVolume(value: Int)
 
 > This is a one-way request. Sending the broadcast does not guarantee that the setting was applied. Verify the resulting state separately in the MDM.
 
+##### Save and apply later
+
+When you finish saving settings, call apply once as shown in [Save and apply StartUp configuration](#save-and-apply-startup-configuration).
+
+This saves one volume stream. Streams without saved values use the device values at apply time.
+
+```kotlin
+sdk.saveStartUpConfig("volume", Bundle().apply {
+    putInt("volume_media", 4)
+})
+```
+
+**Broadcast Request** (`config.save`, save only)
+
+*   **Action**: `com.android.server.startupservice.config.save`
+*   **Target package**: `com.m3.startup`
+
+| Extra | Type | Required | Value |
+| --- | --- | --- | --- |
+| `setting` | `String` | O | `volume` |
+| `volume_media` | `Int` | O | Level for this volume stream, e.g. `4` |
 
 #### Set Ringtone Volume
 
@@ -544,7 +636,7 @@ Sets the ringtone volume level.
 M3Mobile.instance.setRingtoneVolume(value: Int)
 ```
 
-**Direct Broadcast**
+**Broadcast Request** (`config`, legacy, apply without saving to StartUp)
 
 *   **Action**: `com.android.server.startupservice.config`
 *   **Target package**: Not set (implicit broadcast)
@@ -556,6 +648,27 @@ M3Mobile.instance.setRingtoneVolume(value: Int)
 
 > This is a one-way request. Sending the broadcast does not guarantee that the setting was applied. Verify the resulting state separately in the MDM.
 
+##### Save and apply later
+
+When you finish saving settings, call apply once as shown in [Save and apply StartUp configuration](#save-and-apply-startup-configuration).
+
+This saves one volume stream. Streams without saved values use the device values at apply time.
+
+```kotlin
+sdk.saveStartUpConfig("volume", Bundle().apply {
+    putInt("volume_ringtone", 3)
+})
+```
+
+**Broadcast Request** (`config.save`, save only)
+
+*   **Action**: `com.android.server.startupservice.config.save`
+*   **Target package**: `com.m3.startup`
+
+| Extra | Type | Required | Value |
+| --- | --- | --- | --- |
+| `setting` | `String` | O | `volume` |
+| `volume_ringtone` | `Int` | O | Level for this volume stream, e.g. `3` |
 
 #### Set Notification Volume
 
@@ -571,7 +684,7 @@ Sets the notification volume level.
 M3Mobile.instance.setNotificationVolume(value: Int)
 ```
 
-**Direct Broadcast**
+**Broadcast Request** (`config`, legacy, apply without saving to StartUp)
 
 *   **Action**: `com.android.server.startupservice.config`
 *   **Target package**: Not set (implicit broadcast)
@@ -583,6 +696,27 @@ M3Mobile.instance.setNotificationVolume(value: Int)
 
 > This is a one-way request. Sending the broadcast does not guarantee that the setting was applied. Verify the resulting state separately in the MDM.
 
+##### Save and apply later
+
+When you finish saving settings, call apply once as shown in [Save and apply StartUp configuration](#save-and-apply-startup-configuration).
+
+This saves one volume stream. Streams without saved values use the device values at apply time.
+
+```kotlin
+sdk.saveStartUpConfig("volume", Bundle().apply {
+    putInt("volume_notification", 3)
+})
+```
+
+**Broadcast Request** (`config.save`, save only)
+
+*   **Action**: `com.android.server.startupservice.config.save`
+*   **Target package**: `com.m3.startup`
+
+| Extra | Type | Required | Value |
+| --- | --- | --- | --- |
+| `setting` | `String` | O | `volume` |
+| `volume_notification` | `Int` | O | Level for this volume stream, e.g. `3` |
 
 #### Set Alarm Volume
 
@@ -599,7 +733,7 @@ Sets the alarm volume level.
 M3Mobile.instance.setAlarmVolume(value: Int)
 ```
 
-**Direct Broadcast**
+**Broadcast Request** (`config`, legacy, apply without saving to StartUp)
 
 *   **Action**: `com.android.server.startupservice.config`
 *   **Target package**: Not set (implicit broadcast)
@@ -611,6 +745,27 @@ M3Mobile.instance.setAlarmVolume(value: Int)
 
 > This is a one-way request. Sending the broadcast does not guarantee that the setting was applied. Verify the resulting state separately in the MDM.
 
+##### Save and apply later
+
+When you finish saving settings, call apply once as shown in [Save and apply StartUp configuration](#save-and-apply-startup-configuration).
+
+This saves one volume stream. Streams without saved values use the device values at apply time.
+
+```kotlin
+sdk.saveStartUpConfig("volume", Bundle().apply {
+    putInt("volume_alarm", 4)
+})
+```
+
+**Broadcast Request** (`config.save`, save only)
+
+*   **Action**: `com.android.server.startupservice.config.save`
+*   **Target package**: `com.m3.startup`
+
+| Extra | Type | Required | Value |
+| --- | --- | --- | --- |
+| `setting` | `String` | O | `volume` |
+| `volume_alarm` | `Int` | O | Level for this volume stream, e.g. `4` |
 
 #### Enable Vibration Mode
 
@@ -622,7 +777,7 @@ Enables vibration mode. This sets ringtone and notification volumes to 0.
 M3Mobile.instance.enableVibrationMode()
 ```
 
-**Direct Broadcast**
+**Broadcast Request** (`config`, legacy, apply without saving to StartUp)
 
 *   **Action**: `com.android.server.startupservice.config`
 *   **Target package**: Not set (implicit broadcast)
@@ -634,6 +789,25 @@ M3Mobile.instance.enableVibrationMode()
 
 > This is a one-way request. Sending the broadcast does not guarantee that the setting was applied. Verify the resulting state separately in the MDM.
 
+##### Save and apply later
+
+When you finish saving settings, call apply once as shown in [Save and apply StartUp configuration](#save-and-apply-startup-configuration).
+
+```kotlin
+sdk.saveStartUpConfig("volume", Bundle().apply {
+    putBoolean("volume_vibrator", true)
+})
+```
+
+**Broadcast Request** (`config.save`, save only)
+
+*   **Action**: `com.android.server.startupservice.config.save`
+*   **Target package**: `com.m3.startup`
+
+| Extra | Type | Required | Value |
+| --- | --- | --- | --- |
+| `setting` | `String` | O | `volume` |
+| `volume_vibrator` | `Boolean` | O | `true` on, `false` off |
 
 #### Disable Vibration Mode
 
@@ -645,7 +819,7 @@ Disables vibration mode.
 M3Mobile.instance.disableVibrationMode()
 ```
 
-**Direct Broadcast**
+**Broadcast Request** (`config`, legacy, apply without saving to StartUp)
 
 *   **Action**: `com.android.server.startupservice.config`
 *   **Target package**: Not set (implicit broadcast)
@@ -657,6 +831,7 @@ M3Mobile.instance.disableVibrationMode()
 
 > This is a one-way request. Sending the broadcast does not guarantee that the setting was applied. Verify the resulting state separately in the MDM.
 
+See [Enable Vibration Mode](#enable-vibration-mode) to save the setting to turn vibration off.
 
 #### Set Display Settings
 
@@ -670,7 +845,7 @@ Configures display settings.
 M3Mobile.instance.setDisplaySetting(displaySetting: DisplaySetting)
 ```
 
-**Direct Broadcast**
+**Broadcast Request** (`config`, legacy, apply without saving to StartUp)
 
 *   **Action**: `com.android.server.startupservice.config`
 *   **Target package**: Not set (implicit broadcast)
@@ -693,6 +868,37 @@ Send only the extras to change in addition to `setting`. Omitted fields retain t
 
 > This is a one-way request. Sending the broadcast does not guarantee that the setting was applied. Verify the resulting state separately in the MDM.
 
+##### Save and apply later
+
+When you finish saving settings, call apply once as shown in [Save and apply StartUp configuration](#save-and-apply-startup-configuration).
+
+Send at least one field to change. StartUp merges it with the display settings at apply time. The save request uses `display_rotate_degree` for rotation.
+
+```kotlin
+sdk.saveStartUpConfig("display", Bundle().apply {
+    putInt("display_sleep", 30000)
+})
+```
+
+**Broadcast Request** (`config.save`, save only)
+
+*   **Action**: `com.android.server.startupservice.config.save`
+*   **Target package**: `com.m3.startup`
+
+| Extra | Type | Required | Value |
+| --- | --- | --- | --- |
+| `setting` | `String` | O | `display` |
+| `display_auto_brightness` | `Boolean` | X | Automatic brightness |
+| `display_brightness_step` | `Int` | X | Brightness step `1..255` |
+| `display_auto_rotate` | `Boolean` | X | Auto-rotate |
+| `display_rotate_degree` | `Int` | X | Sensor rotation: `0` unchanged, `1` enable, `2` disable |
+| `display_disable_screen_lock` | `Boolean` | X | Disable screen lock |
+| `display_sleep` | `Int` | X | Screen timeout in milliseconds, e.g. `30000` for 30 seconds |
+| `display_policy_control` | `Int` | X | System UI display policy `1..4` |
+| `display_navigation_bar` | `Int` | X | `0` unchanged, `1` show, `2` hide |
+| `display_battery_percentage` | `Int` | X | `1` show, `2` hide |
+| `display_screensaver_mode` | `Int` | X | Screen saver mode `0..3` |
+| `display_screensaver_component` | `String` | X | Screen saver component name |
 
 #### Get Serial Number
 
@@ -709,7 +915,7 @@ M3Mobile.instance.getSerialNumber(): String
 M3Mobile.instance.getSerialNumber(callback: RequestCallback<String>): Job
 ```
 
-**Direct Broadcast**
+**Broadcast Request** (`system`)
 
 *   **Action**: `com.android.server.startupservice.system`
 *   **Target package**: Not set (implicit broadcast)
@@ -737,7 +943,7 @@ Locks the expansion of the status bar. When locked, the user cannot pull down th
 M3Mobile.instance.lockStatusBarExpansion()
 ```
 
-**Direct Broadcast**
+**Broadcast Request** (`system`, apply without saving to StartUp)
 
 *   **Action**: `com.android.server.startupservice.system`
 *   **Target package**: Not set (implicit broadcast)
@@ -760,7 +966,7 @@ Unlocks the expansion of the status bar.
 M3Mobile.instance.unlockStatusBarExpansion()
 ```
 
-**Direct Broadcast**
+**Broadcast Request** (`system`, apply without saving to StartUp)
 
 *   **Action**: `com.android.server.startupservice.system`
 *   **Target package**: Not set (implicit broadcast)
@@ -789,7 +995,7 @@ M3Mobile.instance.getBluetoothMac(): String
 M3Mobile.instance.getBluetoothMac(callback: RequestCallback<String>): Job
 ```
 
-**Direct Broadcast**
+**Broadcast Request** (`system`)
 
 *   **Action**: `com.android.server.startupservice.system`
 *   **Target package**: Not set (implicit broadcast)
@@ -806,6 +1012,142 @@ M3Mobile.instance.getBluetoothMac(callback: RequestCallback<String>): Job
 
 > A typical MDM web console may not receive the response broadcast. Use an Android application that listens for the response action when a result is required.
 
+#### Set Location Mode
+
+When you finish saving settings, call apply once as shown in [Save and apply StartUp configuration](#save-and-apply-startup-configuration).
+
+The StartUp screen for Android 10 and later offers `0` and `3`. To apply immediately on StartUp 6.10.0, use `system` with `setting=location`.
+
+```kotlin
+sdk.saveStartUpConfig("location", Bundle().apply {
+    putInt("location_mode", 3)
+})
+```
+
+**Broadcast Request** (`config.save`, save only)
+
+*   **Action**: `com.android.server.startupservice.config.save`
+*   **Target package**: `com.m3.startup`
+
+| Extra | Type | Required | Value |
+| --- | --- | --- | --- |
+| `setting` | `String` | O | `location` |
+| `location_mode` | `Int` | O | `0` off, `1` device only, `2` battery saving, `3` high accuracy |
+
+#### Set Default Home App
+
+When you finish saving settings, call apply once as shown in [Save and apply StartUp configuration](#save-and-apply-startup-configuration).
+
+Replace the example with the component name of an installed home app.
+
+```kotlin
+sdk.saveStartUpConfig("launcher", Bundle().apply {
+    putString("launcher_default", "com.example.home/.HomeActivity")
+})
+```
+
+**Broadcast Request** (`config.save`, save only)
+
+*   **Action**: `com.android.server.startupservice.config.save`
+*   **Target package**: `com.m3.startup`
+
+| Extra | Type | Required | Value |
+| --- | --- | --- | --- |
+| `setting` | `String` | O | `launcher` |
+| `launcher_default` | `String` | O | Home app component in `package/activity` form |
+
+#### Set Keyboard Display and Designated Input Methods
+
+When you finish saving settings, call apply once as shown in [Save and apply StartUp configuration](#save-and-apply-startup-configuration).
+
+Send at least one field to change. `keyboard_default` saves the designated list. The on-screen display mode is separate from enabling an input method app.
+
+```kotlin
+sdk.saveStartUpConfig("keyboard", Bundle().apply {
+    putBoolean("keyboard_virtual", true)
+})
+```
+
+**Broadcast Request** (`config.save`, save only)
+
+*   **Action**: `com.android.server.startupservice.config.save`
+*   **Target package**: `com.m3.startup`
+
+| Extra | Type | Required | Value |
+| --- | --- | --- | --- |
+| `setting` | `String` | O | `keyboard` |
+| `keyboard_virtual` | `Boolean` | X | Show the on-screen keyboard while a hardware keyboard is connected |
+| `keyboard_soft_keyboard_visibility` | `Int` | X | `0` keep current mode, `1` automatic display, `2` hide |
+| `keyboard_notification_control` | `Int` | X | Compatibility key for the display mode. The new visibility key takes precedence when present |
+| `keyboard_default` | `String[]` | X | List of designated input methods to store |
+
+#### Set Bluetooth State
+
+When you finish saving settings, call apply once as shown in [Save and apply StartUp configuration](#save-and-apply-startup-configuration).
+
+Use a Bluetooth state supported by the device.
+
+```kotlin
+sdk.saveStartUpConfig("etc", Bundle().apply {
+    putInt("etc_bluetooth", 1)
+})
+```
+
+**Broadcast Request** (`config.save`, save only)
+
+*   **Action**: `com.android.server.startupservice.config.save`
+*   **Target package**: `com.m3.startup`
+
+| Extra | Type | Required | Value |
+| --- | --- | --- | --- |
+| `setting` | `String` | O | `etc` |
+| `etc_bluetooth` | `Int` | O | `0` unchanged, `1` on, `2` off |
+
+#### Set Touch Mode
+
+When you finish saving settings, call apply once as shown in [Save and apply StartUp configuration](#save-and-apply-startup-configuration).
+
+The example uses `1000` on models that support that input. Check the values for the target model.
+
+```kotlin
+sdk.saveStartUpConfig("etc", Bundle().apply {
+    putInt("etc_touch_mode", 1000)
+})
+```
+
+**Broadcast Request** (`config.save`, save only)
+
+*   **Action**: `com.android.server.startupservice.config.save`
+*   **Target package**: `com.m3.startup`
+
+| Extra | Type | Required | Value |
+| --- | --- | --- | --- |
+| `setting` | `String` | O | `etc` |
+| `etc_touch_mode` | `Int` | O | Touch mode value supported by the device |
+
+#### Set Installation and Setup Options
+
+When you finish saving settings, call apply once as shown in [Save and apply StartUp configuration](#save-and-apply-startup-configuration).
+
+Send only the options to change. Installation and setup wizard behavior depend on device policy and OS.
+
+```kotlin
+sdk.saveStartUpConfig("etc", Bundle().apply {
+    putBoolean("etc_setup_after_reboot", true)
+})
+```
+
+**Broadcast Request** (`config.save`, save only)
+
+*   **Action**: `com.android.server.startupservice.config.save`
+*   **Target package**: `com.m3.startup`
+
+| Extra | Type | Required | Value |
+| --- | --- | --- | --- |
+| `setting` | `String` | O | `etc` |
+| `etc_unknown` | `Boolean` | X | System setting for installing apps from unknown sources |
+| `etc_setup_after_reboot` | `Boolean` | X | Whether to run StartUp settings after reboot |
+| `etc_bypass_setup_wizard` | `Boolean` | X | Skip the setup wizard |
 
 ---
 
@@ -826,7 +1168,7 @@ Sets the device's system language and country.
 M3Mobile.instance.setLanguage(language: String, country: String)
 ```
 
-**Direct Broadcast**
+**Broadcast Request** (`config`, legacy, apply without saving to StartUp)
 
 *   **Action**: `com.android.server.startupservice.config`
 *   **Target package**: Not set (implicit broadcast)
@@ -838,6 +1180,25 @@ M3Mobile.instance.setLanguage(language: String, country: String)
 
 > This is a one-way request. Sending the broadcast does not guarantee that the setting was applied. Verify the resulting state separately in the MDM.
 
+##### Save and apply later
+
+When you finish saving settings, call apply once as shown in [Save and apply StartUp configuration](#save-and-apply-startup-configuration).
+
+```kotlin
+sdk.saveStartUpConfig("language", Bundle().apply {
+    putString("language_value", "ko-KR")
+})
+```
+
+**Broadcast Request** (`config.save`, save only)
+
+*   **Action**: `com.android.server.startupservice.config.save`
+*   **Target package**: `com.m3.startup`
+
+| Extra | Type | Required | Value |
+| --- | --- | --- | --- |
+| `setting` | `String` | O | `language` |
+| `language_value` | `String` | O | Language-country code, e.g. `ko-KR` |
 
 ---
 
@@ -857,10 +1218,12 @@ Sets the Access Point Name (APN) configuration.
 M3Mobile.instance.setApn(apn: Apn)
 ```
 
-**Direct Broadcast**
+**Broadcast Request** (`config`, legacy, save, then apply with `config.fin`)
 
 *   **Action**: `com.android.server.startupservice.config`
 *   **Target package**: Not set (implicit broadcast)
+
+<a id="startup-apn-fields"></a>
 
 | Extra | Type | Required | Value |
 |---|---|---|---|
@@ -890,6 +1253,32 @@ Immediately after the setting request, send an additional `com.android.server.st
 
 > This is a one-way request. Sending the broadcast does not guarantee that the setting was applied. Verify the resulting state separately in the MDM.
 
+##### Save and apply later
+
+When you finish saving settings, call apply once as shown in [Save and apply StartUp configuration](#save-and-apply-startup-configuration).
+
+Replace the sample values with the carrier settings. You can save multiple distinct APN requests. To apply an APN immediately on StartUp 6.10.0, use `system` with `setting=apn`.
+
+```kotlin
+sdk.saveStartUpConfig("apn", Bundle().apply {
+    putString("apn_name", "Example APN")
+    putString("apn_url", "internet")
+    putString("apn_mcc", "450")
+    putString("apn_mnc", "08")
+    putString("apn_type", "default")
+})
+```
+
+**Broadcast Request** (`config.save`, save only)
+
+*   **Action**: `com.android.server.startupservice.config.save`
+*   **Target package**: `com.m3.startup`
+
+| Extra | Type | Required | Value |
+| --- | --- | --- | --- |
+| `setting` | `String` | O | `apn` |
+
+Use the [APN input table](#startup-apn-fields) above for the APN keys, types, and required fields.
 
 #### Enable NFC
 
@@ -902,7 +1291,7 @@ Enables Near Field Communication (NFC).
 M3Mobile.instance.enableNfc()
 ```
 
-**Direct Broadcast**
+**Broadcast Request** (`config`, legacy, apply without saving to StartUp)
 
 *   **Action**: `com.android.server.startupservice.config`
 *   **Target package**: Not set (implicit broadcast)
@@ -914,6 +1303,28 @@ M3Mobile.instance.enableNfc()
 
 > This is a one-way request. Sending the broadcast does not guarantee that the setting was applied. Verify the resulting state separately in the MDM.
 
+##### Save and apply later
+
+When you finish saving settings, call apply once as shown in [Save and apply StartUp configuration](#save-and-apply-startup-configuration).
+
+Send at least one field to change.
+
+```kotlin
+sdk.saveStartUpConfig("nfc", Bundle().apply {
+    putBoolean("nfc_on", true)
+})
+```
+
+**Broadcast Request** (`config.save`, save only)
+
+*   **Action**: `com.android.server.startupservice.config.save`
+*   **Target package**: `com.m3.startup`
+
+| Extra | Type | Required | Value |
+| --- | --- | --- | --- |
+| `setting` | `String` | O | `nfc` |
+| `nfc_on` | `Boolean` | X | `true` on, `false` off |
+| `nfc_beam` | `Boolean` | X | Android Beam state on devices that support it |
 
 #### Disable NFC
 
@@ -926,7 +1337,7 @@ Disables Near Field Communication (NFC).
 M3Mobile.instance.disableNfc()
 ```
 
-**Direct Broadcast**
+**Broadcast Request** (`config`, legacy, apply without saving to StartUp)
 
 *   **Action**: `com.android.server.startupservice.config`
 *   **Target package**: Not set (implicit broadcast)
@@ -938,6 +1349,7 @@ M3Mobile.instance.disableNfc()
 
 > This is a one-way request. Sending the broadcast does not guarantee that the setting was applied. Verify the resulting state separately in the MDM.
 
+See [Enable NFC](#enable-nfc) to save the setting to turn NFC off.
 
 ---
 
@@ -958,7 +1370,7 @@ Grants a specific runtime permission to a target application package.
 M3Mobile.instance.grantPermission(packageName: String, permission: String)
 ```
 
-**Direct Broadcast**
+**Broadcast Request** (`system`, apply without saving to StartUp)
 
 *   **Action**: `com.android.server.startupservice.system`
 *   **Target package**: Not set (implicit broadcast)
@@ -986,7 +1398,7 @@ Revokes a specific runtime permission from a target application package.
 M3Mobile.instance.revokePermission(packageName: String, permission: String)
 ```
 
-**Direct Broadcast**
+**Broadcast Request** (`system`, apply without saving to StartUp)
 
 *   **Action**: `com.android.server.startupservice.system`
 *   **Target package**: Not set (implicit broadcast)
@@ -1045,7 +1457,7 @@ code included in `errorMessage`.
 | 5 | `APP_OP_UNAVAILABLE` | The required AppOps API is unavailable. | Check Android framework and StartUp compatibility. |
 | 6 | `APPLY_FAILED` | Applying the mode failed, or readback was not `MODE_ALLOWED`. | Inspect StartUp logs and the package, UID, and AppOps state. |
 
-**Direct Broadcast**
+**Broadcast Request** (`system`, apply without saving to StartUp)
 
 *   **Action**: `com.android.server.startupservice.system`
 *   **Target package**: `com.m3.startup`
@@ -1099,7 +1511,7 @@ shade may also refresh the indicator. A device reboot is not required.
 | `removeMediaProjectionIndicatorExemptPackages` | Removes only the supplied packages |
 | `clearMediaProjectionIndicatorExemptPackages` | Clears the complete list |
 
-**Direct Broadcast**
+**Broadcast Request** (`system`, save and apply on receipt)
 
 *   **Action**: `com.android.server.startupservice.system`
 *   **Target package**: `com.m3.startup`
@@ -1130,7 +1542,7 @@ Sets the Quick Tiles to be displayed.
 M3Mobile.instance.setQuickTiles(vararg quickTile: QuickTile)
 ```
 
-**Direct Broadcast**
+**Broadcast Request** (`config`, legacy, apply without saving to StartUp)
 
 *   **Action**: `com.android.server.startupservice.config`
 *   **Target package**: Not set (implicit broadcast)
@@ -1145,6 +1557,28 @@ Immediately after the setting request, send an additional `com.android.server.st
 
 > This is a one-way request. Sending the broadcast does not guarantee that the setting was applied. Verify the resulting state separately in the MDM.
 
+##### Save and apply later
+
+When you finish saving settings, call apply once as shown in [Save and apply StartUp configuration](#save-and-apply-startup-configuration).
+
+Use tile IDs available on the device when selecting individual tiles. `DEFAULT` requests the default layout.
+
+```kotlin
+sdk.saveStartUpConfig("quick_tile", Bundle().apply {
+    putString("quick_tile_action", "SHOW_ALL")
+})
+```
+
+**Broadcast Request** (`config.save`, save only)
+
+*   **Action**: `com.android.server.startupservice.config.save`
+*   **Target package**: `com.m3.startup`
+
+| Extra | Type | Required | Value |
+| --- | --- | --- | --- |
+| `setting` | `String` | O | `quick_tile` |
+| `quick_tile_action` | `String` | O | `SHOW_ALL`, `HIDE_ALL`, `SHOW_INDIVIDUAL`, `HIDE_INDIVIDUAL`, `DEFAULT` |
+| `quick_tile_items` | `String` | Conditional | JSON array string with each tile `id` for individual selection |
 
 #### Reset Quick Tiles
 
@@ -1156,7 +1590,7 @@ Resets the Quick Tiles configuration to the default state.
 M3Mobile.instance.resetQuickTile()
 ```
 
-**Direct Broadcast**
+**Broadcast Request** (`config`, legacy, apply without saving to StartUp)
 
 *   **Action**: `com.android.server.startupservice.config`
 *   **Target package**: Not set (implicit broadcast)
@@ -1171,6 +1605,7 @@ Immediately after the setting request, send an additional `com.android.server.st
 
 > This is a one-way request. Sending the broadcast does not guarantee that the setting was applied. Verify the resulting state separately in the MDM.
 
+See [Set Quick Tiles](#set-quick-tiles) to save the setting to restore the default tile layout.
 
 ---
 
@@ -1188,7 +1623,7 @@ Starts the scanning process.
 M3Mobile.instance.startScan()
 ```
 
-**Direct Broadcast**
+**Broadcast Request**
 
 *   **Action**: `android.intent.action.M3SCANNER_BUTTON_DOWN`
 *   **Target package**: Not set (implicit broadcast)
@@ -1207,7 +1642,7 @@ Stops the scanning process.
 M3Mobile.instance.stopScan()
 ```
 
-**Direct Broadcast**
+**Broadcast Request**
 
 *   **Action**: `android.intent.action.M3SCANNER_BUTTON_UP`
 *   **Target package**: Not set (implicit broadcast)
@@ -1235,7 +1670,7 @@ M3Mobile.instance.getScannerStatus(): Int
 M3Mobile.instance.getScannerStatus(callback: RequestCallback<Int>): Job
 ```
 
-**Direct Broadcast**
+**Broadcast Request**
 
 *   **Action**: `com.android.server.scannerservice.m3onoff.ison`
 *   **Target package**: Not set (implicit broadcast)
@@ -1265,7 +1700,7 @@ M3Mobile.instance.getScannerType(): String
 M3Mobile.instance.getScannerType(callback: RequestCallback<String>): Job
 ```
 
-**Direct Broadcast**
+**Broadcast Request**
 
 *   **Action**: `com.android.server.scannerservice.m3onoff.ison`
 *   **Target package**: Not set (implicit broadcast)
@@ -1296,7 +1731,7 @@ M3Mobile.instance.registerOnScanResultListener(listener: OnScanResultListener)
 M3Mobile.instance.unregisterOnScanResultListener(listener: OnScanResultListener)
 ```
 
-**Direct Broadcast**
+**Broadcast Request**
 
 No direct command broadcast is available. Results use the ScanEmul message connection, so the SDK or a receiving application is required.
 
@@ -1317,7 +1752,7 @@ M3Mobile.instance.registerOnGS1ParsedListener(listener: OnGS1ParsedListener)
 M3Mobile.instance.unregisterOnGS1ParsedListener(listener: OnGS1ParsedListener)
 ```
 
-**Direct Broadcast**
+**Broadcast Request**
 
 No direct command broadcast is available. Results use the ScanEmul message connection, so the SDK or a receiving application is required.
 
@@ -1338,7 +1773,7 @@ M3Mobile.instance.registerOnDigitalLinkParsedListener(listener: OnDigitalLinkPar
 M3Mobile.instance.unregisterOnDigitalLinkParsedListener(listener: OnDigitalLinkParsedListener)
 ```
 
-**Direct Broadcast**
+**Broadcast Request**
 
 No direct command broadcast is available. Results use the ScanEmul message connection, so the SDK or a receiving application is required.
 
@@ -1366,7 +1801,7 @@ M3Mobile.instance.disableScanLed()
 M3Mobile.instance.setScanLedTime(timeMillis: Int) // Range: 1 to 1000
 ```
 
-**Direct Broadcast**
+**Broadcast Request**
 
 *   **Action**: `com.android.server.scannerservice.settingchange`
 *   **Target package**: Not set (implicit broadcast)
@@ -1391,7 +1826,7 @@ M3Mobile.instance.setScannerReadMode(ReadMode.MULTIPLE)
 M3Mobile.instance.getScannerReadMode()
 ```
 
-**Direct Broadcast**
+**Broadcast Request**
 
 *   **Action**: `com.android.server.scannerservice.settingchange`
 *   **Target package**: Not set (implicit broadcast)
@@ -1431,7 +1866,7 @@ M3Mobile.instance.getScanResultPostfix()
 M3Mobile.instance.getScanResultEndCharacter()
 ```
 
-**Direct Broadcast**
+**Broadcast Request**
 
 *   **Action**: `com.android.server.scannerservice.settingchange`
 *   **Target package**: Not set (implicit broadcast)
@@ -1465,7 +1900,7 @@ Checks if the current scanner profile is enabled.
 M3Mobile.instance.isScannerProfileEnabled()
 ```
 
-**Direct Broadcast**
+**Broadcast Request**
 
 *   **Action**: `com.android.server.scannerservice.getsetting`
 *   **Target package**: Not set (implicit broadcast)
@@ -1497,7 +1932,7 @@ val options = ScannerButtonUiOptions(
 val result = M3Mobile.instance.setAndVerifyScannerButtonUi(options)
 ```
 
-**Direct Broadcast**
+**Broadcast Request**
 
 *   **Action**: `com.android.server.scannerservice.settingchange`
 *   **Target package**: `net.m3mobile.app.scanemul`
@@ -1585,7 +2020,7 @@ Resets the StartUp settings to their default values.
 M3Mobile.instance.resetStartUpSetting()
 ```
 
-**Direct Broadcast**
+**Broadcast Request** (`config`, legacy, reset StartUp settings)
 
 *   **Action**: `com.android.server.startupservice.config`
 *   **Target package**: Not set (implicit broadcast)
@@ -1599,67 +2034,58 @@ Immediately after the setting request, send an additional `com.android.server.st
 
 > This is a one-way request. Sending the broadcast does not guarantee that the setting was applied. Verify the resulting state separately in the MDM.
 
-### Save and apply StartUp configuration
+##### Save and apply later
 
-Use `saveStartUpConfig(setting, extras)` / `applyStartUpConfig()`. Both APIs require StartUp 6.10.0 or later. They throw `UnsatisfiedVersionException` before sending a request if the installed version is older or cannot be read. This check runs regardless of strict mode.
+When you finish saving settings, call apply once as shown in [Save and apply StartUp configuration](#save-and-apply-startup-configuration).
 
-Save queues configuration requests. Apply asks StartUp to execute its saved operations, including work saved from the UI, OEMConfig, or another SDK caller. Applying again reruns the saved list. Verify the applied values in the device settings.
-
-Supported settings and behavior depend on the device model and StartUp version. These APIs forward the typed request and do not validate whether each setting is supported.
-
-The `setting` argument selects the command. Use the exact Bundle keys and types below. Saving `option_reset=true` clears earlier saved requests and schedules a full reset on the next apply. Requests saved after scheduling the reset run on that apply.
-
-| `setting` | Bundle extras |
-| --- | --- |
-| `option` | `option_reset` boolean |
-| `captive_portal` | `value` int, 0, 1 |
-| `wifi_channel` | `value` String[] |
-| `wifi_country_code` | `value` String |
-| `wifi_freq_band` | `value` int, 0, 1, 2 |
-| `wifi_open_noti` | `value` int, 0, 1 |
-| `wifi_roam_trigger` | `value` String |
-| `wifi_roam_delta` | `value` String |
-| `wifi_roam_period` | `value` String |
-| `wifi_sleep` | `value` int, 0, 1, 2 |
-| `wifi_stability` | `value` int, 1, 2 |
-| `apn` | String `apn_name`, `apn_url`, `apn_proxy`, `apn_port`, `apn_user`, `apn_password`, `apn_server`, `apn_mmsc`, `apn_mms_proxy`, `apn_mms_port`, `apn_mcc`, `apn_mnc`, `apn_type`, `apn_mvno_value`. int `apn_auth_type`, `apn_protocol`, `apn_roaming`, `apn_mvno` |
-| `file_download` | String `file_url`, `file_path`, `file_rename_value`. boolean `file_rename` |
-| `ota_url` | `value` String |
-| `display` | boolean `display_auto_brightness`, `display_auto_rotate`, `display_disable_screen_lock`. int `display_brightness_step`, `display_rotate_degree`, `display_sleep`, `display_policy_control`, `display_navigation_bar`, `display_battery_percentage`, `display_screensaver_mode`. String `display_screensaver_component` |
-| `location` | `location_mode` int |
-| `language` | `language_value` String |
-| `quick_tile` | String `quick_tile_action`, `quick_tile_items`. Items use the existing JSON String format |
-| `volume` | boolean `volume_vibrator`. int `volume_media`, `volume_ringtone`, `volume_notification`, `volume_alarm` |
-| `nfc` | boolean `nfc_on`, `nfc_beam` |
-| `launcher` | `launcher_default` String |
-| `keyboard` | boolean `keyboard_virtual`. int `keyboard_soft_keyboard_visibility`, `keyboard_notification_control`. String[] `keyboard_default` |
-| `etc` | int `etc_airplane`, `etc_bluetooth`, `etc_touch_mode`. boolean `etc_unknown`, `etc_setup_after_reboot`, `etc_bypass_setup_wizard` |
+Saving `true` clears the new requests saved so far and schedules a full reset for the next apply. Requests saved after the reset was scheduled run on that apply.
 
 ```kotlin
-import android.os.Bundle
-import net.m3mobile.sdk.M3Mobile
-
-val sdk = M3Mobile.instance
-sdk.saveStartUpConfig("volume", Bundle().apply { putInt("volume_media", 4) })
-sdk.saveStartUpConfig("wifi_open_noti", Bundle().apply { putInt("value", 0) })
-sdk.applyStartUpConfig()
+sdk.saveStartUpConfig("option", Bundle().apply {
+    putBoolean("option_reset", true)
+})
 ```
 
-**Direct Broadcast**
+**Broadcast Request** (`config.save`, save only)
 
 *   **Action**: `com.android.server.startupservice.config.save`
-*   **Action**: `com.android.server.startupservice.config.apply`
 *   **Target package**: `com.m3.startup`
 
-Send these requests in order to the target package `com.m3.startup`. The first two requests save values. The last request applies the saved configuration.
+| Extra | Type | Required | Value |
+| --- | --- | --- | --- |
+| `setting` | `String` | O | `option` |
+| `option_reset` | `Boolean` | O | `true` schedule a reset, `false` do not add a reset |
 
-| Step | Action | Extras |
-| --- | --- | --- |
-| 1. Save media volume | `com.android.server.startupservice.config.save` | `setting` (String) = `volume`, `volume_media` (Int) = `4` |
-| 2. Save Wi-Fi notification setting | `com.android.server.startupservice.config.save` | `setting` (String) = `wifi_open_noti`, `value` (Int) = `0` |
-| 3. Apply saved settings once | `com.android.server.startupservice.config.apply` | None |
+---
 
+### File Download API
 
+#### Download a File
+
+When you finish saving settings, call apply once as shown in [Save and apply StartUp configuration](#save-and-apply-startup-configuration).
+
+Replace the example URL with the real file URL. The file downloads when applying. You can save multiple distinct download requests.
+
+```kotlin
+sdk.saveStartUpConfig("file_download", Bundle().apply {
+    putString("file_url", "https://example.com/config.json")
+    putBoolean("file_rename", true)
+    putString("file_rename_value", "settings.json")
+})
+```
+
+**Broadcast Request** (`config.save`, save only)
+
+*   **Action**: `com.android.server.startupservice.config.save`
+*   **Target package**: `com.m3.startup`
+
+| Extra | Type | Required | Value |
+| --- | --- | --- | --- |
+| `setting` | `String` | O | `file_download` |
+| `file_url` | `String` | O | URL of the file to download |
+| `file_path` | `String` | X | Destination directory. StartUp uses its default directory when omitted |
+| `file_rename` | `Boolean` | X | `true` saves the file under a different name |
+| `file_rename_value` | `String` | Conditional | File name to use when renaming |
 
 ---
 
@@ -1675,7 +2101,7 @@ This documents an existing StartUp broadcast; it does not add an SDK method.
 
 > **M3OTA V11.2.7 compatibility limitation**: This URL route cannot start installation after downloading the file. StartUp removes `.zip` from the filename, but M3OTA V11.2.7 uses the received name as-is. For example, after downloading `update.zip`, M3OTA looks for `/sdcard/Download/update` and stops the request because that file does not exist. Changing the URL filename alone does not resolve the mismatch. Follow the V11.2.7 example in [the local OTA file request section](#install-a-local-ota-zip-with-m3ota-broadcast) and send a separate M3OTA request with the downloaded ZIP file's full name in `file_name`.
 
-**Direct Broadcast**
+**Broadcast Request** (`system`)
 
 * **Action**: `com.android.server.startupservice.system`
 * **Target package**: `com.m3.startup`
@@ -1709,6 +2135,28 @@ completed. Installation eligibility, battery limits, and reboot behavior depend 
 the installed M3OTA version and device OS. M3OTA's installation battery limits are
 separate from StartUp's conditions for starting the download.
 
+##### Save and apply later
+
+When you finish saving settings, call apply once as shown in [Save and apply StartUp configuration](#save-and-apply-startup-configuration).
+
+Replace the example URL with the OTA file URL for the device. Apply requests the URL-based update.
+
+```kotlin
+sdk.saveStartUpConfig("ota_url", Bundle().apply {
+    putString("value", "https://example.com/update.zip")
+})
+```
+
+**Broadcast Request** (`config.save`, save only)
+
+*   **Action**: `com.android.server.startupservice.config.save`
+*   **Target package**: `com.m3.startup`
+
+| Extra | Type | Required | Value |
+| --- | --- | --- | --- |
+| `setting` | `String` | O | `ota_url` |
+| `value` | `String` | O | OS update file URL |
+
 #### Install a Local OTA ZIP with M3OTA (Broadcast)
 
 M3OTA receives a broadcast to install an OTA ZIP already stored on the device.
@@ -1719,7 +2167,7 @@ This documents an existing M3OTA broadcast; it does not add an SDK method.
 
 For M3OTA versions confirmed in OS releases, pass `update.zip` as `file_name` only on V11.2.7; pass `update` on all others. If the app was updated after the OS release, use the currently installed version.
 
-**Direct Broadcast**
+**Broadcast Request**
 
 * **Action**: `com.m3.intent.action.UPDATE_PACKAGES`
 * **Target package**: `com.m3.m3ota`
@@ -1796,7 +2244,7 @@ M3Mobile.instance.disableFN()
 M3Mobile.instance.lockFN()
 ```
 
-**Direct Broadcast**
+**Broadcast Request**
 
 *   **Action**: `com.m3.keytoolsl20.ACTION_CONTROL_FN_STATE`
 *   **Target package**: Not set (implicit broadcast)
@@ -1851,7 +2299,7 @@ The request sends `key_title`, `key_function`, and `key_wakeup` together. KeyToo
 mapping and then the Wake-Up state sequentially; it does not roll both changes back as one
 transaction. A normal return therefore does not prove that both settings were applied.
 
-**Direct Broadcast**
+**Broadcast Request**
 
 *   **Action**: `com.m3.keytoolsl20.ACTION_SET_KEY`
 *   **Target package**: `com.m3.keytoolsl20`
@@ -1887,7 +2335,7 @@ M3Mobile.instance.disableRecentButton()
 
 These are one-way requests. Verify the actual navigation button after each call.
 
-**Direct Broadcast**
+**Broadcast Request**
 
 *   **Action**: `com.m3.keytoolsl20.ACTION_SET_KEY`
 *   **Target package**: `com.m3.keytoolsl20`
@@ -1918,7 +2366,7 @@ Enable sends `Default`; disable sends `Disable`. The Back-specific model and Key
 checks run even with SDK strict mode disabled. These are one-way requests: a normal return
 confirms transmission, not the actual behavior of the screen Back button.
 
-**Direct Broadcast**
+**Broadcast Request**
 
 * **Action**: `com.m3.keytoolsl20.ACTION_SET_KEY`
 * **Target package**: `com.m3.keytoolsl20`
@@ -1965,7 +2413,7 @@ calls as `REQUEST_SENT_UNVERIFIED` rather than success.
 
 **SL20P left**
 
-**Direct Broadcast**
+**Broadcast Request**
 
 *   **Action**: `net.m3.keytool.WAKEUP_CONTROL_LEFT`
 *   **Target package**: `net.m3.keytool`
@@ -1980,7 +2428,7 @@ Use only for the SL20P left scan key.
 
 **SL20P right**
 
-**Direct Broadcast**
+**Broadcast Request**
 
 *   **Action**: `net.m3.keytool.WAKEUP_CONTROL_RIGHT`
 *   **Target package**: `net.m3.keytool`
@@ -1995,7 +2443,7 @@ Use only for the SL20P right scan key.
 
 **SM24**
 
-**Direct Broadcast**
+**Broadcast Request**
 
 *   **Action**: `com.m3.keytoolsl20.ACTION_SET_KEY`
 *   **Target package**: `com.m3.keytoolsl20`
@@ -2039,7 +2487,7 @@ request and the SDK cannot confirm the result.
 M3Mobile.instance.changeKioskAdminPassword(currentPassword, newPassword)
 ```
 
-**Direct Broadcast**
+**Broadcast Request**
 
 *   **Action**: `com.m3.appcenter.ACTION_CHANGE_PASSWORD`
 *   **Target package**: `com.m3.appcenter`
@@ -2071,7 +2519,7 @@ M3Mobile.instance.setKeepAdminModeOnSleep(true)
 M3Mobile.instance.setKeepAdminModeOnSleep(false)
 ```
 
-**Direct Broadcast**
+**Broadcast Request**
 
 *   **Action**: `com.m3.appcenter.ACTION_SET_KEEP_ADMIN_MODE_ON_SLEEP`
 *   **Target package**: `com.m3.appcenter`
@@ -2104,7 +2552,7 @@ Sets the date and time of the device.
 M3Mobile.instance.setDateTime(dateTime: LocalDateTime)
 ```
 
-**Direct Broadcast**
+**Broadcast Request** (`system`, apply without saving to StartUp)
 
 *   **Action**: `com.android.server.startupservice.system`
 *   **Target package**: Not set (implicit broadcast)
@@ -2130,7 +2578,7 @@ Sets the NTP server for automatic time synchronization. This setting takes effec
 M3Mobile.instance.setNtpServer(host: String)
 ```
 
-**Direct Broadcast**
+**Broadcast Request** (`system`, apply without saving to StartUp)
 
 *   **Action**: `com.android.server.startupservice.system`
 *   **Target package**: Not set (implicit broadcast)
@@ -2155,7 +2603,7 @@ Sets the system's default timezone.
 M3Mobile.instance.setTimeZone(timezone: String)
 ```
 
-**Direct Broadcast**
+**Broadcast Request** (`system`, apply without saving to StartUp)
 
 *   **Action**: `com.android.server.startupservice.system`
 *   **Target package**: Not set (implicit broadcast)
@@ -2179,7 +2627,7 @@ Retrieves the currently configured NTP server address.
 M3Mobile.instance.getNtpServer(): String
 ```
 
-**Direct Broadcast**
+**Broadcast Request**
 
 No direct command broadcast is available. This API reads Android system settings or a sticky system broadcast and does not send a command broadcast.
 
@@ -2195,7 +2643,7 @@ Retrieves the currently configured NTP synchronization interval.
 M3Mobile.instance.getNtpInterval(): Int
 ```
 
-**Direct Broadcast**
+**Broadcast Request**
 
 No direct command broadcast is available. This API reads Android system settings or a sticky system broadcast and does not send a command broadcast.
 
@@ -2210,7 +2658,7 @@ Retrieves the system's current default timezone.
 M3Mobile.instance.getTimeZone(): String
 ```
 
-**Direct Broadcast**
+**Broadcast Request**
 
 No direct command broadcast is available. This API reads Android system settings or a sticky system broadcast and does not send a command broadcast.
 
@@ -2232,7 +2680,7 @@ Sets the USB connection mode to MTP (Media Transfer Protocol).
 M3Mobile.instance.setUsbModeMtp()
 ```
 
-**Direct Broadcast**
+**Broadcast Request** (`system`, apply without saving to StartUp)
 
 *   **Action**: `com.android.server.startupservice.system`
 *   **Target package**: Not set (implicit broadcast)
@@ -2256,7 +2704,7 @@ Sets the USB connection mode to RNDIS (USB Tethering).
 M3Mobile.instance.setUsbModeRndis()
 ```
 
-**Direct Broadcast**
+**Broadcast Request** (`system`, apply without saving to StartUp)
 
 *   **Action**: `com.android.server.startupservice.system`
 *   **Target package**: Not set (implicit broadcast)
@@ -2280,7 +2728,7 @@ Sets the USB connection mode to MIDI.
 M3Mobile.instance.setUsbModeMidi()
 ```
 
-**Direct Broadcast**
+**Broadcast Request** (`system`, apply without saving to StartUp)
 
 *   **Action**: `com.android.server.startupservice.system`
 *   **Target package**: Not set (implicit broadcast)
@@ -2304,7 +2752,7 @@ Sets the USB connection mode to PTP (Picture Transfer Protocol).
 M3Mobile.instance.setUsbModePtp()
 ```
 
-**Direct Broadcast**
+**Broadcast Request** (`system`, apply without saving to StartUp)
 
 *   **Action**: `com.android.server.startupservice.system`
 *   **Target package**: Not set (implicit broadcast)
@@ -2328,7 +2776,7 @@ Disables all USB data connections, setting the mode to charging only.
 M3Mobile.instance.setUsbModeNone()
 ```
 
-**Direct Broadcast**
+**Broadcast Request** (`system`, apply without saving to StartUp)
 
 *   **Action**: `com.android.server.startupservice.system`
 *   **Target package**: Not set (implicit broadcast)
@@ -2358,7 +2806,7 @@ M3Mobile.instance.setSdUsbStorageMountingBlocked(false)
 M3Mobile.instance.setSdUsbStorageMountingBlocked(true, "com.example.USB_RESULT")
 ```
 
-**Direct Broadcast**
+**Broadcast Request** (`system`, apply without saving to StartUp)
 
 *   **Action**: `com.android.server.startupservice.system`
 *   **Target package**: Not set (implicit broadcast)
@@ -2403,7 +2851,7 @@ Retrieves the current USB connection mode.
 M3Mobile.instance.getCurrentUsbModes(): List<String>
 ```
 
-**Direct Broadcast**
+**Broadcast Request**
 
 No direct command broadcast is available. This API reads Android system settings or a sticky system broadcast and does not send a command broadcast.
 
@@ -2429,7 +2877,7 @@ M3Mobile.instance.getWifiMac(): String
 M3Mobile.instance.getWifiMac(callback: RequestCallback<String>): Job
 ```
 
-**Direct Broadcast**
+**Broadcast Request** (`system`)
 
 *   **Action**: `com.android.server.startupservice.system`
 *   **Target package**: Not set (implicit broadcast)
@@ -2494,7 +2942,7 @@ BroadcastReceiver receiver = new BroadcastReceiver() {
 };
 ```
 
-**Direct Broadcast**
+**Broadcast Request** (`system`)
 
 *   **Action**: `com.android.server.startupservice.system`
 *   **Target package**: Not set (implicit broadcast)
@@ -2530,7 +2978,7 @@ M3Mobile.instance.setWifiEnabled(true)
 M3Mobile.instance.setWifiEnabled(false)
 ```
 
-**Direct Broadcast**
+**Broadcast Request** (`system`, apply without saving to StartUp)
 
 *   **Action**: `com.android.server.startupservice.system`
 *   **Target package**: Not set (implicit broadcast)
@@ -2555,7 +3003,7 @@ M3Mobile.instance.enableCaptivePortalDetection()
 M3Mobile.instance.disableCaptivePortalDetection()
 ```
 
-**Direct Broadcast**
+**Broadcast Request** (`config`, legacy, apply without saving to StartUp)
 
 *   **Action**: `com.android.server.startupservice.config`
 *   **Target package**: Not set (implicit broadcast)
@@ -2567,6 +3015,25 @@ M3Mobile.instance.disableCaptivePortalDetection()
 
 > This is a one-way request. Sending the broadcast does not guarantee that the setting was applied. Verify the resulting state separately in the MDM.
 
+##### Save and apply later
+
+When you finish saving settings, call apply once as shown in [Save and apply StartUp configuration](#save-and-apply-startup-configuration).
+
+```kotlin
+sdk.saveStartUpConfig("captive_portal", Bundle().apply {
+    putInt("value", 1)
+})
+```
+
+**Broadcast Request** (`config.save`, save only)
+
+*   **Action**: `com.android.server.startupservice.config.save`
+*   **Target package**: `com.m3.startup`
+
+| Extra | Type | Required | Value |
+| --- | --- | --- | --- |
+| `setting` | `String` | O | `captive_portal` |
+| `value` | `Int` | O | `0` off, `1` on |
 
 #### Frequency Band Control
 
@@ -2581,7 +3048,7 @@ M3Mobile.instance.allowOnly2_4GHzWifiFrequencyBand()
 M3Mobile.instance.allowOnly5GHzWifiFrequencyBand()
 ```
 
-**Direct Broadcast**
+**Broadcast Request** (`config`, legacy, apply without saving to StartUp)
 
 *   **Action**: `com.android.server.startupservice.config`
 *   **Target package**: Not set (implicit broadcast)
@@ -2593,6 +3060,25 @@ M3Mobile.instance.allowOnly5GHzWifiFrequencyBand()
 
 > This is a one-way request. Sending the broadcast does not guarantee that the setting was applied. Verify the resulting state separately in the MDM.
 
+##### Save and apply later
+
+When you finish saving settings, call apply once as shown in [Save and apply StartUp configuration](#save-and-apply-startup-configuration).
+
+```kotlin
+sdk.saveStartUpConfig("wifi_freq_band", Bundle().apply {
+    putInt("value", 0)
+})
+```
+
+**Broadcast Request** (`config.save`, save only)
+
+*   **Action**: `com.android.server.startupservice.config.save`
+*   **Target package**: `com.m3.startup`
+
+| Extra | Type | Required | Value |
+| --- | --- | --- | --- |
+| `setting` | `String` | O | `wifi_freq_band` |
+| `value` | `Int` | O | `0` all, `1` 2.4 GHz, `2` 5 GHz |
 
 #### Set Wi-Fi Country
 
@@ -2607,7 +3093,7 @@ Sets the Wi-Fi country code.
 M3Mobile.instance.setWifiCountry(countryCode: String)
 ```
 
-**Direct Broadcast**
+**Broadcast Request** (`config`, legacy, apply without saving to StartUp)
 
 *   **Action**: `com.android.server.startupservice.config`
 *   **Target package**: Not set (implicit broadcast)
@@ -2619,6 +3105,25 @@ M3Mobile.instance.setWifiCountry(countryCode: String)
 
 > This is a one-way request. Sending the broadcast does not guarantee that the setting was applied. Verify the resulting state separately in the MDM.
 
+##### Save and apply later
+
+When you finish saving settings, call apply once as shown in [Save and apply StartUp configuration](#save-and-apply-startup-configuration).
+
+```kotlin
+sdk.saveStartUpConfig("wifi_country_code", Bundle().apply {
+    putString("value", "KR")
+})
+```
+
+**Broadcast Request** (`config.save`, save only)
+
+*   **Action**: `com.android.server.startupservice.config.save`
+*   **Target package**: `com.m3.startup`
+
+| Extra | Type | Required | Value |
+| --- | --- | --- | --- |
+| `setting` | `String` | O | `wifi_country_code` |
+| `value` | `String` | O | Two-letter country code, e.g. `KR` |
 
 #### Open Network Notification
 
@@ -2631,7 +3136,7 @@ M3Mobile.instance.enableOpenNetworkNotification()
 M3Mobile.instance.disableOpenNetworkNotification()
 ```
 
-**Direct Broadcast**
+**Broadcast Request** (`config`, legacy, apply without saving to StartUp)
 
 *   **Action**: `com.android.server.startupservice.config`
 *   **Target package**: Not set (implicit broadcast)
@@ -2643,6 +3148,25 @@ M3Mobile.instance.disableOpenNetworkNotification()
 
 > This is a one-way request. Sending the broadcast does not guarantee that the setting was applied. Verify the resulting state separately in the MDM.
 
+##### Save and apply later
+
+When you finish saving settings, call apply once as shown in [Save and apply StartUp configuration](#save-and-apply-startup-configuration).
+
+```kotlin
+sdk.saveStartUpConfig("wifi_open_noti", Bundle().apply {
+    putInt("value", 0)
+})
+```
+
+**Broadcast Request** (`config.save`, save only)
+
+*   **Action**: `com.android.server.startupservice.config.save`
+*   **Target package**: `com.m3.startup`
+
+| Extra | Type | Required | Value |
+| --- | --- | --- | --- |
+| `setting` | `String` | O | `wifi_open_noti` |
+| `value` | `Int` | O | `0` off, `1` on |
 
 #### Roaming Configuration
 
@@ -2666,7 +3190,7 @@ Sets the signal strength (RSSI) threshold to start scanning for roaming.
 M3Mobile.instance.setRoamingTrigger(index: Int)
 ```
 
-**Direct Broadcast**
+**Broadcast Request** (`config`, legacy, apply without saving to StartUp)
 
 *   **Action**: `com.android.server.startupservice.config`
 *   **Target package**: Not set (implicit broadcast)
@@ -2678,6 +3202,27 @@ M3Mobile.instance.setRoamingTrigger(index: Int)
 
 > This is a one-way request. Sending the broadcast does not guarantee that the setting was applied. Verify the resulting state separately in the MDM.
 
+###### Save and apply later
+
+When you finish saving settings, call apply once as shown in [Save and apply StartUp configuration](#save-and-apply-startup-configuration).
+
+SL20, SL20K, and SL20P use the model-specific value directly. This example is for models that use an index.
+
+```kotlin
+sdk.saveStartUpConfig("wifi_roam_trigger", Bundle().apply {
+    putString("value", "1")
+})
+```
+
+**Broadcast Request** (`config.save`, save only)
+
+*   **Action**: `com.android.server.startupservice.config.save`
+*   **Target package**: `com.m3.startup`
+
+| Extra | Type | Required | Value |
+| --- | --- | --- | --- |
+| `setting` | `String` | O | `wifi_roam_trigger` |
+| `value` | `String` | O | Roaming trigger for the device model, sent as a string |
 
 ##### Set Roaming Delta
 
@@ -2696,7 +3241,7 @@ Sets the minimum signal difference required to roam to a new AP.
 M3Mobile.instance.setRoamingDelta(index: Int)
 ```
 
-**Direct Broadcast**
+**Broadcast Request** (`config`, legacy, apply without saving to StartUp)
 
 *   **Action**: `com.android.server.startupservice.config`
 *   **Target package**: Not set (implicit broadcast)
@@ -2708,6 +3253,49 @@ M3Mobile.instance.setRoamingDelta(index: Int)
 
 > This is a one-way request. Sending the broadcast does not guarantee that the setting was applied. Verify the resulting state separately in the MDM.
 
+###### Save and apply later
+
+When you finish saving settings, call apply once as shown in [Save and apply StartUp configuration](#save-and-apply-startup-configuration).
+
+SL20, SL20K, and SL20P use the model-specific value directly. This example is for models that use an index.
+
+```kotlin
+sdk.saveStartUpConfig("wifi_roam_delta", Bundle().apply {
+    putString("value", "2")
+})
+```
+
+**Broadcast Request** (`config.save`, save only)
+
+*   **Action**: `com.android.server.startupservice.config.save`
+*   **Target package**: `com.m3.startup`
+
+| Extra | Type | Required | Value |
+| --- | --- | --- | --- |
+| `setting` | `String` | O | `wifi_roam_delta` |
+| `value` | `String` | O | Roaming delta for the device model, sent as a string |
+
+##### Set Roaming Period
+
+When you finish saving settings, call apply once as shown in [Save and apply StartUp configuration](#save-and-apply-startup-configuration).
+
+On models that use an index, `"6"` selects 30 seconds. SL20, SL20K, and SL20P use the model-specific value directly.
+
+```kotlin
+sdk.saveStartUpConfig("wifi_roam_period", Bundle().apply {
+    putString("value", "6")
+})
+```
+
+**Broadcast Request** (`config.save`, save only)
+
+*   **Action**: `com.android.server.startupservice.config.save`
+*   **Target package**: `com.m3.startup`
+
+| Extra | Type | Required | Value |
+| --- | --- | --- | --- |
+| `setting` | `String` | O | `wifi_roam_period` |
+| `value` | `String` | O | Roaming period for the device model, sent as a string |
 
 #### Wi-Fi Sleep Policy
 
@@ -2721,7 +3309,7 @@ M3Mobile.instance.setWifiSleepPolicyPluggedOnly()   // Keep on when plugged in
 M3Mobile.instance.setWifiSleepPolicyAlways()        // Allow sleep when screen is off
 ```
 
-**Direct Broadcast**
+**Broadcast Request** (`config`, legacy, apply without saving to StartUp)
 
 *   **Action**: `com.android.server.startupservice.config`
 *   **Target package**: Not set (implicit broadcast)
@@ -2733,6 +3321,25 @@ M3Mobile.instance.setWifiSleepPolicyAlways()        // Allow sleep when screen i
 
 > This is a one-way request. Sending the broadcast does not guarantee that the setting was applied. Verify the resulting state separately in the MDM.
 
+##### Save and apply later
+
+When you finish saving settings, call apply once as shown in [Save and apply StartUp configuration](#save-and-apply-startup-configuration).
+
+```kotlin
+sdk.saveStartUpConfig("wifi_sleep", Bundle().apply {
+    putInt("value", 0)
+})
+```
+
+**Broadcast Request** (`config.save`, save only)
+
+*   **Action**: `com.android.server.startupservice.config.save`
+*   **Target package**: `com.m3.startup`
+
+| Extra | Type | Required | Value |
+| --- | --- | --- | --- |
+| `setting` | `String` | O | `wifi_sleep` |
+| `value` | `Int` | O | `0` never, `1` plugged only, `2` always |
 
 #### Wi-Fi Stability
 
@@ -2746,7 +3353,7 @@ M3Mobile.instance.setWifiStabilityNormal() // Balanced
 M3Mobile.instance.setWifiStabilityHigh()   // Performance focused (High battery usage)
 ```
 
-**Direct Broadcast**
+**Broadcast Request** (`config`, legacy, apply without saving to StartUp)
 
 *   **Action**: `com.android.server.startupservice.config`
 *   **Target package**: Not set (implicit broadcast)
@@ -2758,6 +3365,25 @@ M3Mobile.instance.setWifiStabilityHigh()   // Performance focused (High battery 
 
 > This is a one-way request. Sending the broadcast does not guarantee that the setting was applied. Verify the resulting state separately in the MDM.
 
+##### Save and apply later
+
+When you finish saving settings, call apply once as shown in [Save and apply StartUp configuration](#save-and-apply-startup-configuration).
+
+```kotlin
+sdk.saveStartUpConfig("wifi_stability", Bundle().apply {
+    putInt("value", 1)
+})
+```
+
+**Broadcast Request** (`config.save`, save only)
+
+*   **Action**: `com.android.server.startupservice.config.save`
+*   **Target package**: `com.m3.startup`
+
+| Extra | Type | Required | Value |
+| --- | --- | --- | --- |
+| `setting` | `String` | O | `wifi_stability` |
+| `value` | `Int` | O | `1` normal, `2` high |
 
 #### Set Wi-Fi Channels
 
@@ -2772,7 +3398,7 @@ Sets the allowed Wi-Fi channels.
 M3Mobile.instance.setWifiChannel(vararg channels: Int)
 ```
 
-**Direct Broadcast**
+**Broadcast Request** (`config`, legacy, apply without saving to StartUp)
 
 *   **Action**: `com.android.server.startupservice.config`
 *   **Target package**: Not set (implicit broadcast)
@@ -2784,6 +3410,25 @@ M3Mobile.instance.setWifiChannel(vararg channels: Int)
 
 > This is a one-way request. Sending the broadcast does not guarantee that the setting was applied. Verify the resulting state separately in the MDM.
 
+##### Save and apply later
+
+When you finish saving settings, call apply once as shown in [Save and apply StartUp configuration](#save-and-apply-startup-configuration).
+
+```kotlin
+sdk.saveStartUpConfig("wifi_channel", Bundle().apply {
+    putStringArray("value", arrayOf("1", "6", "11"))
+})
+```
+
+**Broadcast Request** (`config.save`, save only)
+
+*   **Action**: `com.android.server.startupservice.config.save`
+*   **Target package**: `com.m3.startup`
+
+| Extra | Type | Required | Value |
+| --- | --- | --- | --- |
+| `setting` | `String` | O | `wifi_channel` |
+| `value` | `String[]` | O | Array of channel numbers as strings |
 
 #### Network Management
 
@@ -2799,7 +3444,7 @@ Configures a Wi-Fi Access Point.
 M3Mobile.instance.setAccessPoint(accessPoint: AccessPoint)
 ```
 
-**Direct Broadcast**
+**Broadcast Request** (`system`, apply without saving to StartUp)
 
 *   **Action**: `com.android.server.startupservice.system`
 *   **Target package**: Not set (implicit broadcast)
@@ -2834,7 +3479,7 @@ Removes all saved Wi-Fi networks.
 M3Mobile.instance.clearSavedWifiNetworks()
 ```
 
-**Direct Broadcast**
+**Broadcast Request** (`system`, apply without saving to StartUp)
 
 *   **Action**: `com.android.server.startupservice.system`
 *   **Target package**: Not set (implicit broadcast)
@@ -2858,7 +3503,7 @@ Removes a specific Wi-Fi network.
 M3Mobile.instance.removeWifiNetwork(ssid: String)
 ```
 
-**Direct Broadcast**
+**Broadcast Request** (`system`, apply without saving to StartUp)
 
 *   **Action**: `com.android.server.startupservice.system`
 *   **Target package**: Not set (implicit broadcast)
@@ -2886,7 +3531,7 @@ Retrieves the current Wi-Fi roaming threshold value.
 M3Mobile.instance.getRoamingThreshold(): Int
 ```
 
-**Direct Broadcast**
+**Broadcast Request**
 
 No direct command broadcast is available. This API reads Android system settings or a sticky system broadcast and does not send a command broadcast.
 
@@ -2902,7 +3547,7 @@ Retrieves the current Wi-Fi roaming delta value.
 M3Mobile.instance.getRoamingDelta(): Int
 ```
 
-**Direct Broadcast**
+**Broadcast Request**
 
 No direct command broadcast is available. This API reads Android system settings or a sticky system broadcast and does not send a command broadcast.
 
@@ -2921,7 +3566,7 @@ Retrieves the current preferred Wi-Fi frequency band value.
 M3Mobile.instance.getWifiFrequencyBand(): Int
 ```
 
-**Direct Broadcast**
+**Broadcast Request**
 
 No direct command broadcast is available. This API reads Android system settings or a sticky system broadcast and does not send a command broadcast.
 
@@ -2937,6 +3582,6 @@ Retrieves the current Wi-Fi country code.
 M3Mobile.instance.getWifiCountryCode(): String
 ```
 
-**Direct Broadcast**
+**Broadcast Request**
 
 No direct command broadcast is available. This API reads Android system settings or a sticky system broadcast and does not send a command broadcast.

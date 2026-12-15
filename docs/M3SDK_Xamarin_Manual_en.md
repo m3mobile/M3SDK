@@ -1,10 +1,10 @@
 # M3 SDK Xamarin Manual
 
-**Manual version: 2.4.1 · SDK version: 2.4.1**
+**Manual version: 2.5.0-r2 / SDK version: 2.5.0**
 
-PDF download: [M3SDK_Xamarin_Manual_en_v2.4.1.pdf](https://github.com/m3mobile/M3SDK/releases/download/2.4.1/M3SDK_Xamarin_Manual_en_v2.4.1.pdf)
+Published PDF download (2.5.0): [M3SDK_Xamarin_Manual_en_v2.5.0.pdf](https://github.com/m3mobile/M3SDK/releases/download/2.5.0/M3SDK_Xamarin_Manual_en_v2.5.0.pdf)
 
-NuGet package: [M3Mobile.M3Sdk.Xamarin 2.4.1](https://www.nuget.org/packages/M3Mobile.M3Sdk.Xamarin/2.4.1)
+NuGet package: [M3Mobile.M3Sdk.Xamarin 2.5.0](https://www.nuget.org/packages/M3Mobile.M3Sdk.Xamarin/2.5.0)
 
 
 The M3 SDK Xamarin package provides C# APIs for configuring and controlling M3 Mobile devices from Xamarin.Android applications.
@@ -19,6 +19,7 @@ The M3 SDK Xamarin package provides C# APIs for configuring and controlling M3 M
   - [Async Reads and Callbacks](#async-reads-and-callbacks)
   - [Accessing API Groups](#accessing-api-groups)
   - [Strict Mode and Exception Handling](#strict-mode-and-exception-handling)
+  - [Save and apply StartUp configuration](#save-and-apply-startup-configuration)
 - [API](#api)
   - [Airplane Mode API](#airplane-mode-api)
     - [Turn on Airplane Mode](#turn-on-airplane-mode)
@@ -42,6 +43,12 @@ The M3 SDK Xamarin package provides C# APIs for configuring and controlling M3 M
     - [Lock Status Bar Expansion](#lock-status-bar-expansion)
     - [Unlock Status Bar Expansion](#unlock-status-bar-expansion)
     - [Get Bluetooth MAC Address](#get-bluetooth-mac-address)
+    - [Set Location Mode](#set-location-mode)
+    - [Set Default Home App](#set-default-home-app)
+    - [Set Keyboard Display and Designated Input Methods](#set-keyboard-display-and-designated-input-methods)
+    - [Set Bluetooth State](#set-bluetooth-state)
+    - [Set Touch Mode](#set-touch-mode)
+    - [Set Installation and Setup Options](#set-installation-and-setup-options)
   - [Language API](#language-api)
     - [Set Language](#set-language)
   - [Network API](#network-api)
@@ -77,6 +84,8 @@ The M3 SDK Xamarin package provides C# APIs for configuring and controlling M3 M
     - [Keep Admin Mode While Screen Is Off](#keep-admin-mode-while-screen-is-off)
   - [StartUp Setting API](#startup-setting-api)
     - [Reset StartUp Settings](#reset-startup-settings)
+  - [File Download API](#file-download-api)
+    - [Download a File](#download-a-file)
   - [OTA Update (Broadcast)](#ota-update-broadcast)
     - [Request an OS Update from a URL (Broadcast)](#request-an-os-update-from-a-url-broadcast)
     - [Install a Local OTA ZIP with M3OTA (Broadcast)](#install-a-local-ota-zip-with-m3ota-broadcast)
@@ -106,6 +115,7 @@ The M3 SDK Xamarin package provides C# APIs for configuring and controlling M3 M
     - [Roaming Configuration](#roaming-configuration)
       - [Set Roaming Trigger](#set-roaming-trigger)
       - [Set Roaming Delta](#set-roaming-delta)
+      - [Set Roaming Period](#set-roaming-period)
     - [Wi-Fi Sleep Policy](#wi-fi-sleep-policy)
     - [Wi-Fi Stability](#wi-fi-stability)
     - [Set Wi-Fi Channels](#set-wi-fi-channels)
@@ -122,7 +132,7 @@ The M3 SDK Xamarin package provides C# APIs for configuring and controlling M3 M
 ## Requirements
 
 *   **MonoAndroid**: 7.0 or later
-*   **Visual Studio**: 2017 or later
+*   **Compiler for the examples**: C# 7.3, Visual Studio 2017 version 15.7 or later
 
 ## Installation
 
@@ -131,7 +141,7 @@ The M3 SDK Xamarin package provides C# APIs for configuring and controlling M3 M
 Search for `M3Mobile.M3Sdk.Xamarin` in Visual Studio NuGet Package Manager, or run the following command in Package Manager Console.
 
 ```powershell
-Install-Package M3Mobile.M3Sdk.Xamarin -Version 2.4.1
+Install-Package M3Mobile.M3Sdk.Xamarin -Version 2.5.0
 ```
 
 The NuGet package page is linked at the top of this document.
@@ -141,7 +151,7 @@ The NuGet package page is linked at the top of this document.
 The project file should contain the following package reference.
 
 ```xml
-<PackageReference Include="M3Mobile.M3Sdk.Xamarin" Version="2.4.1" />
+<PackageReference Include="M3Mobile.M3Sdk.Xamarin" Version="2.5.0" />
 ```
 
 ## Basic Usage
@@ -150,7 +160,7 @@ The Xamarin package creates an SDK instance from an Android `Context`. It is rec
 
 ### Accessing APIs
 
-All functions are available through an `IM3Sdk` instance.
+Call the basic APIs on the `IM3Sdk` instance returned by `M3Mobile.Create(...)`. See [Save and apply StartUp configuration](#save-and-apply-startup-configuration) to save settings and apply them together.
 
 ```csharp
 using Android.App;
@@ -252,9 +262,9 @@ To enable Strict Mode, add the following `<meta-data>` tag inside the `<applicat
 It is recommended to enable Strict Mode during development and testing to catch potential issues early. In production, choose silent failure or explicit exception handling according to your application's error handling strategy.
 
 
-**Common Direct Broadcast Examples**
+**Common Broadcast Request Examples**
 
-Use the action, target package, and typed extras shown in each API's `Direct Broadcast` table. In an MDM console such as AirWatch or SOTI, enter the same values in the corresponding broadcast fields.
+To send a broadcast without calling an SDK method, use the action, target package, and typed extras in the API's `Broadcast Request` table. In an MDM console such as AirWatch or SOTI, enter the same values in the corresponding broadcast fields.
 
 ```csharp
 // Implicit broadcast
@@ -269,6 +279,56 @@ explicitRequest.PutExtra("extra_key", true);
 context.SendBroadcast(explicitRequest);
 ```
 ---
+
+### Save and apply StartUp configuration
+
+Use the following requests for new integrations.
+
+- **Apply a group of settings.** Save each setting with `config.save`, then send `config.apply` once when you're ready to apply them. In the SDK, use `saveStartUpConfig` / `applyStartUpConfig` in Kotlin or `SaveStartUpConfig` / `ApplyStartUpConfig` in C#.
+- **Request a system operation.** For operations that support `system`, send a `system` broadcast with `setting` and the required Bundle extras.
+
+Use `config` for **legacy compatibility** with existing integrations.
+
+The save and apply APIs require **M3SDK 2.5.0 and StartUp V6.10.0 or later**. If StartUp is older or its version cannot be read, the SDK throws `UnsatisfiedVersionException` before sending the request regardless of strict mode. Feature support depends on the device model and StartUp version.
+
+This example saves a media volume of 4 and the setting for turning off notifications for open Wi-Fi networks. The device values stay the same after saving. One apply request applies both settings. Use the same initialization for `sdk` in Android or `config` in Xamarin when following the feature examples.
+
+On StartUp V6.10.0, `config.fin` and `config.apply` use the same apply path. Applying can also run work stored by the app UI, OEMConfig, or other SDK callers. Applying again reruns the saved list. Check the results in the device settings.
+
+```csharp
+using Android.App;
+using Android.OS;
+using M3Sdk.Xamarin;
+
+using (IM3Sdk sdk = M3Mobile.Create(Application.Context))
+using (var volume = new Bundle())
+using (var notification = new Bundle())
+{
+    var config = ((M3Sdk.Xamarin.M3Sdk)sdk).StartUpConfig;
+
+    volume.PutInt("volume_media", 4);
+    config.SaveStartUpConfig("volume", volume);
+
+    notification.PutInt("value", 0);
+    config.SaveStartUpConfig("wifi_open_noti", notification);
+
+    config.ApplyStartUpConfig();
+}
+```
+
+**Broadcast Request** (`config.save` → `config.apply`, save then apply)
+
+*   **Action**: `com.android.server.startupservice.config.save`
+*   **Action**: `com.android.server.startupservice.config.apply`
+*   **Target package**: `com.m3.startup`
+
+Send these requests in order to the target package `com.m3.startup`. The first two requests save values. The last request applies the saved configuration.
+
+| Step | Action | Extras |
+| --- | --- | --- |
+| 1. Save media volume | `com.android.server.startupservice.config.save` | `setting` (String) = `volume`, `volume_media` (Int) = `4` |
+| 2. Save Wi-Fi notification setting | `com.android.server.startupservice.config.save` | `setting` (String) = `wifi_open_noti`, `value` (Int) = `0` |
+| 3. Apply saved settings once | `com.android.server.startupservice.config.apply` | None |
 
 ## API
 
@@ -286,7 +346,7 @@ Turns on airplane mode.
 m3.TurnOnAirplaneMode();
 ```
 
-**Direct Broadcast**
+**Broadcast Request** (`system`, apply without saving to StartUp)
 
 *   **Action**: `com.android.server.startupservice.system`
 *   **Target package**: Not set (implicit broadcast)
@@ -298,6 +358,27 @@ m3.TurnOnAirplaneMode();
 
 > This is a one-way request. Sending the broadcast does not guarantee that the setting was applied. Verify the resulting state separately in the MDM.
 
+##### Save and apply later
+
+When you finish saving settings, call apply once as shown in [Save and apply StartUp configuration](#save-and-apply-startup-configuration).
+
+```csharp
+using (var extras = new Bundle())
+{
+    extras.PutInt("etc_airplane", 1);
+    config.SaveStartUpConfig("etc", extras);
+}
+```
+
+**Broadcast Request** (`config.save`, save only)
+
+*   **Action**: `com.android.server.startupservice.config.save`
+*   **Target package**: `com.m3.startup`
+
+| Extra | Type | Required | Value |
+| --- | --- | --- | --- |
+| `setting` | `String` | O | `etc` |
+| `etc_airplane` | `Int` | O | `0` off, `1` on |
 
 #### Turn off Airplane Mode
 
@@ -309,7 +390,7 @@ Turns off airplane mode.
 m3.TurnOffAirplaneMode();
 ```
 
-**Direct Broadcast**
+**Broadcast Request** (`system`, apply without saving to StartUp)
 
 *   **Action**: `com.android.server.startupservice.system`
 *   **Target package**: Not set (implicit broadcast)
@@ -321,6 +402,7 @@ m3.TurnOffAirplaneMode();
 
 > This is a one-way request. Sending the broadcast does not guarantee that the setting was applied. Verify the resulting state separately in the MDM.
 
+See [Turn on Airplane Mode](#turn-on-airplane-mode) to save the setting to turn airplane mode off.
 
 ---
 
@@ -355,7 +437,7 @@ m3.InstallLocalApk(
 Use the two-parameter overload when only same-version reinstall support is needed on StartUp 6.8.1.
 The three-parameter overload always requires StartUp 6.8.2, even when `launchAfterInstall` is `false`.
 
-**Direct Broadcast**
+**Broadcast Request** (`system`)
 
 *   **Action**: `com.android.server.startupservice.system`
 *   **Target package**: Not set (implicit broadcast)
@@ -403,7 +485,7 @@ It does not launch when download or installation fails, the package name is unav
 same-version installation is skipped. Verify the StartUp notification and logs, the installed
 package, and the launched screen.
 
-**Direct Broadcast**
+**Broadcast Request** (`system`)
 
 *   **Action**: `com.android.server.startupservice.system`
 *   **Target package**: Not set (implicit broadcast)
@@ -433,7 +515,7 @@ Enables a specified application package.
 m3.EnableApp(packageName);
 ```
 
-**Direct Broadcast**
+**Broadcast Request** (`system`, apply without saving to StartUp)
 
 *   **Action**: `com.android.server.startupservice.system`
 *   **Target package**: Not set (implicit broadcast)
@@ -459,7 +541,7 @@ Disables a specified application package.
 m3.DisableApp(packageName);
 ```
 
-**Direct Broadcast**
+**Broadcast Request** (`system`, apply without saving to StartUp)
 
 *   **Action**: `com.android.server.startupservice.system`
 *   **Target package**: Not set (implicit broadcast)
@@ -488,7 +570,7 @@ Enables and runs a specified application package.
 m3.RunApp(packageName);
 ```
 
-**Direct Broadcast**
+**Broadcast Request** (`system`, apply without saving to StartUp)
 
 *   **Action**: `com.android.server.startupservice.system`
 *   **Target package**: Not set (implicit broadcast)
@@ -521,7 +603,7 @@ Enables, runs, and pins a specified application package.
 m3.RunAndPinApp(packageName);
 ```
 
-**Direct Broadcast**
+**Broadcast Request** (`system`, apply without saving to StartUp)
 
 *   **Action**: `com.android.server.startupservice.system`
 *   **Target package**: Not set (implicit broadcast)
@@ -557,7 +639,7 @@ Sets the media volume level.
 m3.SetMediaVolume(value);
 ```
 
-**Direct Broadcast**
+**Broadcast Request** (`config`, legacy, apply without saving to StartUp)
 
 *   **Action**: `com.android.server.startupservice.config`
 *   **Target package**: Not set (implicit broadcast)
@@ -569,6 +651,29 @@ m3.SetMediaVolume(value);
 
 > This is a one-way request. Sending the broadcast does not guarantee that the setting was applied. Verify the resulting state separately in the MDM.
 
+##### Save and apply later
+
+When you finish saving settings, call apply once as shown in [Save and apply StartUp configuration](#save-and-apply-startup-configuration).
+
+This saves one volume stream. Streams without saved values use the device values at apply time.
+
+```csharp
+using (var extras = new Bundle())
+{
+    extras.PutInt("volume_media", 4);
+    config.SaveStartUpConfig("volume", extras);
+}
+```
+
+**Broadcast Request** (`config.save`, save only)
+
+*   **Action**: `com.android.server.startupservice.config.save`
+*   **Target package**: `com.m3.startup`
+
+| Extra | Type | Required | Value |
+| --- | --- | --- | --- |
+| `setting` | `String` | O | `volume` |
+| `volume_media` | `Int` | O | Level for this volume stream, e.g. `4` |
 
 #### Set Ringtone Volume
 
@@ -585,7 +690,7 @@ Sets the ringtone volume level.
 m3.SetRingtoneVolume(value);
 ```
 
-**Direct Broadcast**
+**Broadcast Request** (`config`, legacy, apply without saving to StartUp)
 
 *   **Action**: `com.android.server.startupservice.config`
 *   **Target package**: Not set (implicit broadcast)
@@ -597,6 +702,29 @@ m3.SetRingtoneVolume(value);
 
 > This is a one-way request. Sending the broadcast does not guarantee that the setting was applied. Verify the resulting state separately in the MDM.
 
+##### Save and apply later
+
+When you finish saving settings, call apply once as shown in [Save and apply StartUp configuration](#save-and-apply-startup-configuration).
+
+This saves one volume stream. Streams without saved values use the device values at apply time.
+
+```csharp
+using (var extras = new Bundle())
+{
+    extras.PutInt("volume_ringtone", 3);
+    config.SaveStartUpConfig("volume", extras);
+}
+```
+
+**Broadcast Request** (`config.save`, save only)
+
+*   **Action**: `com.android.server.startupservice.config.save`
+*   **Target package**: `com.m3.startup`
+
+| Extra | Type | Required | Value |
+| --- | --- | --- | --- |
+| `setting` | `String` | O | `volume` |
+| `volume_ringtone` | `Int` | O | Level for this volume stream, e.g. `3` |
 
 #### Set Notification Volume
 
@@ -611,7 +739,7 @@ Sets the notification volume level.
 m3.SetNotificationVolume(value);
 ```
 
-**Direct Broadcast**
+**Broadcast Request** (`config`, legacy, apply without saving to StartUp)
 
 *   **Action**: `com.android.server.startupservice.config`
 *   **Target package**: Not set (implicit broadcast)
@@ -623,6 +751,29 @@ m3.SetNotificationVolume(value);
 
 > This is a one-way request. Sending the broadcast does not guarantee that the setting was applied. Verify the resulting state separately in the MDM.
 
+##### Save and apply later
+
+When you finish saving settings, call apply once as shown in [Save and apply StartUp configuration](#save-and-apply-startup-configuration).
+
+This saves one volume stream. Streams without saved values use the device values at apply time.
+
+```csharp
+using (var extras = new Bundle())
+{
+    extras.PutInt("volume_notification", 3);
+    config.SaveStartUpConfig("volume", extras);
+}
+```
+
+**Broadcast Request** (`config.save`, save only)
+
+*   **Action**: `com.android.server.startupservice.config.save`
+*   **Target package**: `com.m3.startup`
+
+| Extra | Type | Required | Value |
+| --- | --- | --- | --- |
+| `setting` | `String` | O | `volume` |
+| `volume_notification` | `Int` | O | Level for this volume stream, e.g. `3` |
 
 #### Set Alarm Volume
 
@@ -639,7 +790,7 @@ Sets the alarm volume level.
 m3.SetAlarmVolume(value);
 ```
 
-**Direct Broadcast**
+**Broadcast Request** (`config`, legacy, apply without saving to StartUp)
 
 *   **Action**: `com.android.server.startupservice.config`
 *   **Target package**: Not set (implicit broadcast)
@@ -651,6 +802,29 @@ m3.SetAlarmVolume(value);
 
 > This is a one-way request. Sending the broadcast does not guarantee that the setting was applied. Verify the resulting state separately in the MDM.
 
+##### Save and apply later
+
+When you finish saving settings, call apply once as shown in [Save and apply StartUp configuration](#save-and-apply-startup-configuration).
+
+This saves one volume stream. Streams without saved values use the device values at apply time.
+
+```csharp
+using (var extras = new Bundle())
+{
+    extras.PutInt("volume_alarm", 4);
+    config.SaveStartUpConfig("volume", extras);
+}
+```
+
+**Broadcast Request** (`config.save`, save only)
+
+*   **Action**: `com.android.server.startupservice.config.save`
+*   **Target package**: `com.m3.startup`
+
+| Extra | Type | Required | Value |
+| --- | --- | --- | --- |
+| `setting` | `String` | O | `volume` |
+| `volume_alarm` | `Int` | O | Level for this volume stream, e.g. `4` |
 
 #### Enable Vibration Mode
 
@@ -662,7 +836,7 @@ Enables vibration mode. This sets ringtone and notification volumes to 0.
 m3.EnableVibrationMode();
 ```
 
-**Direct Broadcast**
+**Broadcast Request** (`config`, legacy, apply without saving to StartUp)
 
 *   **Action**: `com.android.server.startupservice.config`
 *   **Target package**: Not set (implicit broadcast)
@@ -674,6 +848,27 @@ m3.EnableVibrationMode();
 
 > This is a one-way request. Sending the broadcast does not guarantee that the setting was applied. Verify the resulting state separately in the MDM.
 
+##### Save and apply later
+
+When you finish saving settings, call apply once as shown in [Save and apply StartUp configuration](#save-and-apply-startup-configuration).
+
+```csharp
+using (var extras = new Bundle())
+{
+    extras.PutBoolean("volume_vibrator", true);
+    config.SaveStartUpConfig("volume", extras);
+}
+```
+
+**Broadcast Request** (`config.save`, save only)
+
+*   **Action**: `com.android.server.startupservice.config.save`
+*   **Target package**: `com.m3.startup`
+
+| Extra | Type | Required | Value |
+| --- | --- | --- | --- |
+| `setting` | `String` | O | `volume` |
+| `volume_vibrator` | `Boolean` | O | `true` on, `false` off |
 
 #### Disable Vibration Mode
 
@@ -685,7 +880,7 @@ Disables vibration mode.
 m3.DisableVibrationMode();
 ```
 
-**Direct Broadcast**
+**Broadcast Request** (`config`, legacy, apply without saving to StartUp)
 
 *   **Action**: `com.android.server.startupservice.config`
 *   **Target package**: Not set (implicit broadcast)
@@ -697,6 +892,7 @@ m3.DisableVibrationMode();
 
 > This is a one-way request. Sending the broadcast does not guarantee that the setting was applied. Verify the resulting state separately in the MDM.
 
+See [Enable Vibration Mode](#enable-vibration-mode) to save the setting to turn vibration off.
 
 #### Set Display Settings
 
@@ -734,7 +930,7 @@ Main `DisplaySetting` enums:
 
 `DisplaySetting` exposes `EnableAutoBrightness`, `Brightness`, `EnableAutoRotate`, `RotateForce`, `EnableScreenLock`, `SleepMode`, `PolicyControl`, `ShowBatteryPercentage`, `ScreenSaverMode`, and `ScreenSaverComponent`.
 
-**Direct Broadcast**
+**Broadcast Request** (`config`, legacy, apply without saving to StartUp)
 
 *   **Action**: `com.android.server.startupservice.config`
 *   **Target package**: Not set (implicit broadcast)
@@ -757,6 +953,39 @@ Send only the extras to change in addition to `setting`. Omitted fields retain t
 
 > This is a one-way request. Sending the broadcast does not guarantee that the setting was applied. Verify the resulting state separately in the MDM.
 
+##### Save and apply later
+
+When you finish saving settings, call apply once as shown in [Save and apply StartUp configuration](#save-and-apply-startup-configuration).
+
+Send at least one field to change. StartUp merges it with the display settings at apply time. The save request uses `display_rotate_degree` for rotation.
+
+```csharp
+using (var extras = new Bundle())
+{
+    extras.PutInt("display_sleep", 30000);
+    config.SaveStartUpConfig("display", extras);
+}
+```
+
+**Broadcast Request** (`config.save`, save only)
+
+*   **Action**: `com.android.server.startupservice.config.save`
+*   **Target package**: `com.m3.startup`
+
+| Extra | Type | Required | Value |
+| --- | --- | --- | --- |
+| `setting` | `String` | O | `display` |
+| `display_auto_brightness` | `Boolean` | X | Automatic brightness |
+| `display_brightness_step` | `Int` | X | Brightness step `1..255` |
+| `display_auto_rotate` | `Boolean` | X | Auto-rotate |
+| `display_rotate_degree` | `Int` | X | Sensor rotation: `0` unchanged, `1` enable, `2` disable |
+| `display_disable_screen_lock` | `Boolean` | X | Disable screen lock |
+| `display_sleep` | `Int` | X | Screen timeout in milliseconds, e.g. `30000` for 30 seconds |
+| `display_policy_control` | `Int` | X | System UI display policy `1..4` |
+| `display_navigation_bar` | `Int` | X | `0` unchanged, `1` show, `2` hide |
+| `display_battery_percentage` | `Int` | X | `1` show, `2` hide |
+| `display_screensaver_mode` | `Int` | X | Screen saver mode `0..3` |
+| `display_screensaver_component` | `String` | X | Screen saver component name |
 
 #### Get Serial Number
 
@@ -786,7 +1015,7 @@ IM3Cancelable request = m3.GetSerialNumber((result, error) =>
 });
 ```
 
-**Direct Broadcast**
+**Broadcast Request** (`system`)
 
 *   **Action**: `com.android.server.startupservice.system`
 *   **Target package**: Not set (implicit broadcast)
@@ -814,7 +1043,7 @@ Locks status bar expansion so the user cannot pull down notifications or quick s
 m3.LockStatusBarExpansion();
 ```
 
-**Direct Broadcast**
+**Broadcast Request** (`system`, apply without saving to StartUp)
 
 *   **Action**: `com.android.server.startupservice.system`
 *   **Target package**: Not set (implicit broadcast)
@@ -837,7 +1066,7 @@ Unlocks status bar expansion.
 m3.UnlockStatusBarExpansion();
 ```
 
-**Direct Broadcast**
+**Broadcast Request** (`system`, apply without saving to StartUp)
 
 *   **Action**: `com.android.server.startupservice.system`
 *   **Target package**: Not set (implicit broadcast)
@@ -879,7 +1108,7 @@ IM3Cancelable request = m3.GetBluetoothMac((result, error) =>
 });
 ```
 
-**Direct Broadcast**
+**Broadcast Request** (`system`)
 
 *   **Action**: `com.android.server.startupservice.system`
 *   **Target package**: Not set (implicit broadcast)
@@ -896,6 +1125,154 @@ IM3Cancelable request = m3.GetBluetoothMac((result, error) =>
 
 > A typical MDM web console may not receive the response broadcast. Use an Android application that listens for the response action when a result is required.
 
+#### Set Location Mode
+
+When you finish saving settings, call apply once as shown in [Save and apply StartUp configuration](#save-and-apply-startup-configuration).
+
+The StartUp screen for Android 10 and later offers `0` and `3`. To apply immediately on StartUp 6.10.0, use `system` with `setting=location`.
+
+```csharp
+using (var extras = new Bundle())
+{
+    extras.PutInt("location_mode", 3);
+    config.SaveStartUpConfig("location", extras);
+}
+```
+
+**Broadcast Request** (`config.save`, save only)
+
+*   **Action**: `com.android.server.startupservice.config.save`
+*   **Target package**: `com.m3.startup`
+
+| Extra | Type | Required | Value |
+| --- | --- | --- | --- |
+| `setting` | `String` | O | `location` |
+| `location_mode` | `Int` | O | `0` off, `1` device only, `2` battery saving, `3` high accuracy |
+
+#### Set Default Home App
+
+When you finish saving settings, call apply once as shown in [Save and apply StartUp configuration](#save-and-apply-startup-configuration).
+
+Replace the example with the component name of an installed home app.
+
+```csharp
+using (var extras = new Bundle())
+{
+    extras.PutString("launcher_default", "com.example.home/.HomeActivity");
+    config.SaveStartUpConfig("launcher", extras);
+}
+```
+
+**Broadcast Request** (`config.save`, save only)
+
+*   **Action**: `com.android.server.startupservice.config.save`
+*   **Target package**: `com.m3.startup`
+
+| Extra | Type | Required | Value |
+| --- | --- | --- | --- |
+| `setting` | `String` | O | `launcher` |
+| `launcher_default` | `String` | O | Home app component in `package/activity` form |
+
+#### Set Keyboard Display and Designated Input Methods
+
+When you finish saving settings, call apply once as shown in [Save and apply StartUp configuration](#save-and-apply-startup-configuration).
+
+Send at least one field to change. `keyboard_default` saves the designated list. The on-screen display mode is separate from enabling an input method app.
+
+```csharp
+using (var extras = new Bundle())
+{
+    extras.PutBoolean("keyboard_virtual", true);
+    config.SaveStartUpConfig("keyboard", extras);
+}
+```
+
+**Broadcast Request** (`config.save`, save only)
+
+*   **Action**: `com.android.server.startupservice.config.save`
+*   **Target package**: `com.m3.startup`
+
+| Extra | Type | Required | Value |
+| --- | --- | --- | --- |
+| `setting` | `String` | O | `keyboard` |
+| `keyboard_virtual` | `Boolean` | X | Show the on-screen keyboard while a hardware keyboard is connected |
+| `keyboard_soft_keyboard_visibility` | `Int` | X | `0` keep current mode, `1` automatic display, `2` hide |
+| `keyboard_notification_control` | `Int` | X | Compatibility key for the display mode. The new visibility key takes precedence when present |
+| `keyboard_default` | `String[]` | X | List of designated input methods to store |
+
+#### Set Bluetooth State
+
+When you finish saving settings, call apply once as shown in [Save and apply StartUp configuration](#save-and-apply-startup-configuration).
+
+Use a Bluetooth state supported by the device.
+
+```csharp
+using (var extras = new Bundle())
+{
+    extras.PutInt("etc_bluetooth", 1);
+    config.SaveStartUpConfig("etc", extras);
+}
+```
+
+**Broadcast Request** (`config.save`, save only)
+
+*   **Action**: `com.android.server.startupservice.config.save`
+*   **Target package**: `com.m3.startup`
+
+| Extra | Type | Required | Value |
+| --- | --- | --- | --- |
+| `setting` | `String` | O | `etc` |
+| `etc_bluetooth` | `Int` | O | `0` unchanged, `1` on, `2` off |
+
+#### Set Touch Mode
+
+When you finish saving settings, call apply once as shown in [Save and apply StartUp configuration](#save-and-apply-startup-configuration).
+
+The example uses `1000` on models that support that input. Check the values for the target model.
+
+```csharp
+using (var extras = new Bundle())
+{
+    extras.PutInt("etc_touch_mode", 1000);
+    config.SaveStartUpConfig("etc", extras);
+}
+```
+
+**Broadcast Request** (`config.save`, save only)
+
+*   **Action**: `com.android.server.startupservice.config.save`
+*   **Target package**: `com.m3.startup`
+
+| Extra | Type | Required | Value |
+| --- | --- | --- | --- |
+| `setting` | `String` | O | `etc` |
+| `etc_touch_mode` | `Int` | O | Touch mode value supported by the device |
+
+#### Set Installation and Setup Options
+
+When you finish saving settings, call apply once as shown in [Save and apply StartUp configuration](#save-and-apply-startup-configuration).
+
+Send only the options to change. Installation and setup wizard behavior depend on device policy and OS.
+
+```csharp
+using (var extras = new Bundle())
+{
+    extras.PutBoolean("etc_setup_after_reboot", true);
+    config.SaveStartUpConfig("etc", extras);
+}
+```
+
+**Broadcast Request** (`config.save`, save only)
+
+*   **Action**: `com.android.server.startupservice.config.save`
+*   **Target package**: `com.m3.startup`
+
+| Extra | Type | Required | Value |
+| --- | --- | --- | --- |
+| `setting` | `String` | O | `etc` |
+| `etc_unknown` | `Boolean` | X | System setting for installing apps from unknown sources |
+| `etc_setup_after_reboot` | `Boolean` | X | Whether to run StartUp settings after reboot |
+| `etc_bypass_setup_wizard` | `Boolean` | X | Skip the setup wizard |
 
 ---
 
@@ -916,7 +1293,7 @@ Sets the device's system language and country.
 m3.SetLanguage("ko", "KR");
 ```
 
-**Direct Broadcast**
+**Broadcast Request** (`config`, legacy, apply without saving to StartUp)
 
 *   **Action**: `com.android.server.startupservice.config`
 *   **Target package**: Not set (implicit broadcast)
@@ -928,6 +1305,27 @@ m3.SetLanguage("ko", "KR");
 
 > This is a one-way request. Sending the broadcast does not guarantee that the setting was applied. Verify the resulting state separately in the MDM.
 
+##### Save and apply later
+
+When you finish saving settings, call apply once as shown in [Save and apply StartUp configuration](#save-and-apply-startup-configuration).
+
+```csharp
+using (var extras = new Bundle())
+{
+    extras.PutString("language_value", "ko-KR");
+    config.SaveStartUpConfig("language", extras);
+}
+```
+
+**Broadcast Request** (`config.save`, save only)
+
+*   **Action**: `com.android.server.startupservice.config.save`
+*   **Target package**: `com.m3.startup`
+
+| Extra | Type | Required | Value |
+| --- | --- | --- | --- |
+| `setting` | `String` | O | `language` |
+| `language_value` | `String` | O | Language-country code, e.g. `ko-KR` |
 
 ---
 
@@ -959,10 +1357,12 @@ m3.SetApn(apn);
 
 `Apn` can be created with its constructor or `Apn.Builder`. Core properties are `Name`, `Url`, `Mcc`, `Mnc`, and `Type`. Optional values include `Proxy`, `Port`, `User`, `Password`, `Server`, `Mmsc`, `MmsProxy`, `MmsPort`, `AuthType`, `Protocol`, `Roaming`, `Mvno`, and `MvnoValue`. Builder methods are `SetName`, `SetUrl`, `SetMcc`, `SetMnc`, `SetType`, `SetProxy`, `SetPort`, `SetUser`, `SetPassword`, `SetServer`, `SetMmsc`, `SetMmsProxy`, `SetMmsPort`, `SetAuthType`, `SetProtocol`, `SetRoaming`, `SetMvno`, `SetMvnoValue`, and `Build`.
 
-**Direct Broadcast**
+**Broadcast Request** (`config`, legacy, save, then apply with `config.fin`)
 
 *   **Action**: `com.android.server.startupservice.config`
 *   **Target package**: Not set (implicit broadcast)
+
+<a id="startup-apn-fields"></a>
 
 | Extra | Type | Required | Value |
 |---|---|---|---|
@@ -992,6 +1392,34 @@ Immediately after the setting request, send an additional `com.android.server.st
 
 > This is a one-way request. Sending the broadcast does not guarantee that the setting was applied. Verify the resulting state separately in the MDM.
 
+##### Save and apply later
+
+When you finish saving settings, call apply once as shown in [Save and apply StartUp configuration](#save-and-apply-startup-configuration).
+
+Replace the sample values with the carrier settings. You can save multiple distinct APN requests. To apply an APN immediately on StartUp 6.10.0, use `system` with `setting=apn`.
+
+```csharp
+using (var extras = new Bundle())
+{
+    extras.PutString("apn_name", "Example APN");
+    extras.PutString("apn_url", "internet");
+    extras.PutString("apn_mcc", "450");
+    extras.PutString("apn_mnc", "08");
+    extras.PutString("apn_type", "default");
+    config.SaveStartUpConfig("apn", extras);
+}
+```
+
+**Broadcast Request** (`config.save`, save only)
+
+*   **Action**: `com.android.server.startupservice.config.save`
+*   **Target package**: `com.m3.startup`
+
+| Extra | Type | Required | Value |
+| --- | --- | --- | --- |
+| `setting` | `String` | O | `apn` |
+
+Use the [APN input table](#startup-apn-fields) above for the APN keys, types, and required fields.
 
 #### Enable NFC
 
@@ -1004,7 +1432,7 @@ Enables Near Field Communication (NFC).
 m3.EnableNfc();
 ```
 
-**Direct Broadcast**
+**Broadcast Request** (`config`, legacy, apply without saving to StartUp)
 
 *   **Action**: `com.android.server.startupservice.config`
 *   **Target package**: Not set (implicit broadcast)
@@ -1016,6 +1444,30 @@ m3.EnableNfc();
 
 > This is a one-way request. Sending the broadcast does not guarantee that the setting was applied. Verify the resulting state separately in the MDM.
 
+##### Save and apply later
+
+When you finish saving settings, call apply once as shown in [Save and apply StartUp configuration](#save-and-apply-startup-configuration).
+
+Send at least one field to change.
+
+```csharp
+using (var extras = new Bundle())
+{
+    extras.PutBoolean("nfc_on", true);
+    config.SaveStartUpConfig("nfc", extras);
+}
+```
+
+**Broadcast Request** (`config.save`, save only)
+
+*   **Action**: `com.android.server.startupservice.config.save`
+*   **Target package**: `com.m3.startup`
+
+| Extra | Type | Required | Value |
+| --- | --- | --- | --- |
+| `setting` | `String` | O | `nfc` |
+| `nfc_on` | `Boolean` | X | `true` on, `false` off |
+| `nfc_beam` | `Boolean` | X | Android Beam state on devices that support it |
 
 #### Disable NFC
 
@@ -1028,7 +1480,7 @@ Disables Near Field Communication (NFC).
 m3.DisableNfc();
 ```
 
-**Direct Broadcast**
+**Broadcast Request** (`config`, legacy, apply without saving to StartUp)
 
 *   **Action**: `com.android.server.startupservice.config`
 *   **Target package**: Not set (implicit broadcast)
@@ -1040,6 +1492,7 @@ m3.DisableNfc();
 
 > This is a one-way request. Sending the broadcast does not guarantee that the setting was applied. Verify the resulting state separately in the MDM.
 
+See [Enable NFC](#enable-nfc) to save the setting to turn NFC off.
 
 ---
 
@@ -1060,7 +1513,7 @@ Grants a specific runtime permission to a target application package.
 m3.GrantPermission("com.example.app", "android.permission.CAMERA");
 ```
 
-**Direct Broadcast**
+**Broadcast Request** (`system`, apply without saving to StartUp)
 
 *   **Action**: `com.android.server.startupservice.system`
 *   **Target package**: Not set (implicit broadcast)
@@ -1088,7 +1541,7 @@ Revokes a specific runtime permission from a target application package.
 m3.RevokePermission("com.example.app", "android.permission.CAMERA");
 ```
 
-**Direct Broadcast**
+**Broadcast Request** (`system`, apply without saving to StartUp)
 
 *   **Action**: `com.android.server.startupservice.system`
 *   **Target package**: Not set (implicit broadcast)
@@ -1149,7 +1602,7 @@ code included in `ErrorMessage`.
 | 5 | `AppOpUnavailable` | The required AppOps API is unavailable. | Check Android framework and StartUp compatibility. |
 | 6 | `ApplyFailed` | Applying the mode failed, or readback was not `MODE_ALLOWED`. | Inspect StartUp logs and the package, UID, and AppOps state. |
 
-**Direct Broadcast**
+**Broadcast Request** (`system`, apply without saving to StartUp)
 
 *   **Action**: `com.android.server.startupservice.system`
 *   **Target package**: `com.m3.startup`
@@ -1200,7 +1653,7 @@ shade may also refresh the indicator. A device reboot is not required.
 | `RemoveMediaProjectionIndicatorExemptPackages` | Removes only the supplied packages |
 | `ClearMediaProjectionIndicatorExemptPackages` | Clears the complete list |
 
-**Direct Broadcast**
+**Broadcast Request** (`system`, save and apply on receipt)
 
 *   **Action**: `com.android.server.startupservice.system`
 *   **Target package**: `com.m3.startup`
@@ -1238,7 +1691,7 @@ m3.SetQuickTiles(
 
 `QuickTile` exposes `Id` and `Name`. `QuickTileId` provides `Wifi`, `Bluetooth`, `Flashlight`, `DoNotDisturb`, `AutoRotation`, `BatterySaver`, `AirplaneMode`, `NightLight`, `ScreenRecord`, `QrCodeScanner`, `Alarm`, `DeviceControls`, `Wallet`, `ScreenCast`, `Location`, `Hotspot`, `ColorInversion`, `DataSaver`, and `DarkTheme`.
 
-**Direct Broadcast**
+**Broadcast Request** (`config`, legacy, apply without saving to StartUp)
 
 *   **Action**: `com.android.server.startupservice.config`
 *   **Target package**: Not set (implicit broadcast)
@@ -1253,6 +1706,30 @@ Immediately after the setting request, send an additional `com.android.server.st
 
 > This is a one-way request. Sending the broadcast does not guarantee that the setting was applied. Verify the resulting state separately in the MDM.
 
+##### Save and apply later
+
+When you finish saving settings, call apply once as shown in [Save and apply StartUp configuration](#save-and-apply-startup-configuration).
+
+Use tile IDs available on the device when selecting individual tiles. `DEFAULT` requests the default layout.
+
+```csharp
+using (var extras = new Bundle())
+{
+    extras.PutString("quick_tile_action", "SHOW_ALL");
+    config.SaveStartUpConfig("quick_tile", extras);
+}
+```
+
+**Broadcast Request** (`config.save`, save only)
+
+*   **Action**: `com.android.server.startupservice.config.save`
+*   **Target package**: `com.m3.startup`
+
+| Extra | Type | Required | Value |
+| --- | --- | --- | --- |
+| `setting` | `String` | O | `quick_tile` |
+| `quick_tile_action` | `String` | O | `SHOW_ALL`, `HIDE_ALL`, `SHOW_INDIVIDUAL`, `HIDE_INDIVIDUAL`, `DEFAULT` |
+| `quick_tile_items` | `String` | Conditional | JSON array string with each tile `id` for individual selection |
 
 #### Reset Quick Tiles
 
@@ -1264,7 +1741,7 @@ Resets the Quick Tiles configuration to the default state.
 m3.ResetQuickTile();
 ```
 
-**Direct Broadcast**
+**Broadcast Request** (`config`, legacy, apply without saving to StartUp)
 
 *   **Action**: `com.android.server.startupservice.config`
 *   **Target package**: Not set (implicit broadcast)
@@ -1279,6 +1756,7 @@ Immediately after the setting request, send an additional `com.android.server.st
 
 > This is a one-way request. Sending the broadcast does not guarantee that the setting was applied. Verify the resulting state separately in the MDM.
 
+See [Set Quick Tiles](#set-quick-tiles) to save the setting to restore the default tile layout.
 
 ---
 
@@ -1296,7 +1774,7 @@ Starts the scanning process.
 m3.StartScan();
 ```
 
-**Direct Broadcast**
+**Broadcast Request**
 
 *   **Action**: `android.intent.action.M3SCANNER_BUTTON_DOWN`
 *   **Target package**: Not set (implicit broadcast)
@@ -1315,7 +1793,7 @@ Stops the scanning process.
 m3.StopScan();
 ```
 
-**Direct Broadcast**
+**Broadcast Request**
 
 *   **Action**: `android.intent.action.M3SCANNER_BUTTON_UP`
 *   **Target package**: Not set (implicit broadcast)
@@ -1355,7 +1833,7 @@ IM3Cancelable request = m3.GetScannerStatus((result, error) =>
 });
 ```
 
-**Direct Broadcast**
+**Broadcast Request**
 
 *   **Action**: `com.android.server.scannerservice.m3onoff.ison`
 *   **Target package**: Not set (implicit broadcast)
@@ -1397,7 +1875,7 @@ IM3Cancelable request = m3.GetScannerType((result, error) =>
 });
 ```
 
-**Direct Broadcast**
+**Broadcast Request**
 
 *   **Action**: `com.android.server.scannerservice.m3onoff.ison`
 *   **Target package**: Not set (implicit broadcast)
@@ -1454,7 +1932,7 @@ m3.RegisterOnScanResultListener(listener);
 m3.UnregisterOnScanResultListener(listener);
 ```
 
-**Direct Broadcast**
+**Broadcast Request**
 
 No direct command broadcast is available. Results use the ScanEmul message connection, so the SDK or a receiving application is required.
 
@@ -1504,7 +1982,7 @@ m3.RegisterOnGS1ParsedListener(listener);
 m3.UnregisterOnGS1ParsedListener(listener);
 ```
 
-**Direct Broadcast**
+**Broadcast Request**
 
 No direct command broadcast is available. Results use the ScanEmul message connection, so the SDK or a receiving application is required.
 
@@ -1554,7 +2032,7 @@ m3.RegisterOnDigitalLinkParsedListener(listener);
 m3.UnregisterOnDigitalLinkParsedListener(listener);
 ```
 
-**Direct Broadcast**
+**Broadcast Request**
 
 No direct command broadcast is available. Results use the ScanEmul message connection, so the SDK or a receiving application is required.
 
@@ -1584,7 +2062,7 @@ m3.DisableScanLed();
 m3.SetScanLedTime(timeMillis); // Range: 1 to 1000
 ```
 
-**Direct Broadcast**
+**Broadcast Request**
 
 *   **Action**: `com.android.server.scannerservice.settingchange`
 *   **Target package**: Not set (implicit broadcast)
@@ -1625,7 +2103,7 @@ IM3Cancelable request = m3.GetScannerReadMode((result, error) =>
 });
 ```
 
-**Direct Broadcast**
+**Broadcast Request**
 
 *   **Action**: `com.android.server.scannerservice.settingchange`
 *   **Target package**: Not set (implicit broadcast)
@@ -1690,7 +2168,7 @@ IM3Cancelable postfixRequest = m3.GetScanResultPostfix((result, error) => { });
 IM3Cancelable endCharacterRequest = m3.GetScanResultEndCharacter((result, error) => { });
 ```
 
-**Direct Broadcast**
+**Broadcast Request**
 
 *   **Action**: `com.android.server.scannerservice.settingchange`
 *   **Target package**: Not set (implicit broadcast)
@@ -1740,7 +2218,7 @@ IM3Cancelable request = m3.IsScannerProfileEnabled((result, error) =>
 });
 ```
 
-**Direct Broadcast**
+**Broadcast Request**
 
 *   **Action**: `com.android.server.scannerservice.getsetting`
 *   **Target package**: Not set (implicit broadcast)
@@ -1772,7 +2250,7 @@ ScannerButtonUiVerificationResult result =
     await m3.SetAndVerifyScannerButtonUiAsync(options);
 ```
 
-**Direct Broadcast**
+**Broadcast Request**
 
 *   **Action**: `com.android.server.scannerservice.settingchange`
 *   **Target package**: `net.m3mobile.app.scanemul`
@@ -1894,17 +2372,21 @@ because it includes service-connection stabilization. Product suffixes such as `
 *   **Required package**: `com.m3.keytoolsl20` version `1.2.6` or later
 
 ```csharp
-using IM3Sdk m3 = M3Mobile.Create(Application.Context);
+using Android.App;
+using M3Sdk.Xamarin;
 
-m3.EnableFn();
-m3.DisableFn();
-m3.LockFn();
+using (IM3Sdk m3 = M3Mobile.Create(Application.Context))
+{
+    m3.EnableFn();
+    m3.DisableFn();
+    m3.LockFn();
 
-// The grouped form is also available.
-m3.KeyTool.EnableFn();
+    // The grouped form is also available.
+    m3.KeyTool.EnableFn();
+}
 ```
 
-**Direct Broadcast**
+**Broadcast Request**
 
 *   **Action**: `com.m3.keytoolsl20.ACTION_CONTROL_FN_STATE`
 *   **Target package**: Not set (implicit broadcast)
@@ -1955,7 +2437,7 @@ The request sends `key_title`, `key_function`, and `key_wakeup` together. KeyToo
 mapping and then the Wake-Up state sequentially; it does not roll both changes back as one
 transaction. A normal return therefore does not prove that both settings were applied.
 
-**Direct Broadcast**
+**Broadcast Request**
 
 *   **Action**: `com.m3.keytoolsl20.ACTION_SET_KEY`
 *   **Target package**: `com.m3.keytoolsl20`
@@ -1991,7 +2473,7 @@ m3.KeyTool.DisableRecentButton();
 
 These are one-way requests. Verify the actual navigation button after each call.
 
-**Direct Broadcast**
+**Broadcast Request**
 
 *   **Action**: `com.m3.keytoolsl20.ACTION_SET_KEY`
 *   **Target package**: `com.m3.keytoolsl20`
@@ -2022,7 +2504,7 @@ Enable sends `Default`; disable sends `Disable`. The Back-specific model and Key
 checks run even with SDK strict mode disabled. These are one-way requests: a normal return
 confirms transmission, not the actual behavior of the screen Back button.
 
-**Direct Broadcast**
+**Broadcast Request**
 
 * **Action**: `com.m3.keytoolsl20.ACTION_SET_KEY`
 * **Target package**: `com.m3.keytoolsl20`
@@ -2069,7 +2551,7 @@ as `REQUEST_SENT_UNVERIFIED` rather than success.
 
 **SL20P left**
 
-**Direct Broadcast**
+**Broadcast Request**
 
 *   **Action**: `net.m3.keytool.WAKEUP_CONTROL_LEFT`
 *   **Target package**: `net.m3.keytool`
@@ -2084,7 +2566,7 @@ Use only for the SL20P left scan key.
 
 **SL20P right**
 
-**Direct Broadcast**
+**Broadcast Request**
 
 *   **Action**: `net.m3.keytool.WAKEUP_CONTROL_RIGHT`
 *   **Target package**: `net.m3.keytool`
@@ -2099,7 +2581,7 @@ Use only for the SL20P right scan key.
 
 **SM24**
 
-**Direct Broadcast**
+**Broadcast Request**
 
 *   **Action**: `com.m3.keytoolsl20.ACTION_SET_KEY`
 *   **Target package**: `com.m3.keytoolsl20`
@@ -2144,7 +2626,7 @@ m3.ChangeKioskAdminPassword(currentPassword, newPassword);
 m3.AppCenter.ChangeKioskAdminPassword(currentPassword, newPassword);
 ```
 
-**Direct Broadcast**
+**Broadcast Request**
 
 *   **Action**: `com.m3.appcenter.ACTION_CHANGE_PASSWORD`
 *   **Target package**: `com.m3.appcenter`
@@ -2177,7 +2659,7 @@ m3.SetKeepAdminModeOnSleep(false);
 m3.AppCenter.SetKeepAdminModeOnSleep(true);
 ```
 
-**Direct Broadcast**
+**Broadcast Request**
 
 *   **Action**: `com.m3.appcenter.ACTION_SET_KEEP_ADMIN_MODE_ON_SLEEP`
 *   **Target package**: `com.m3.appcenter`
@@ -2208,7 +2690,7 @@ Resets the StartUp settings to their default values.
 m3.ResetStartUpSetting();
 ```
 
-**Direct Broadcast**
+**Broadcast Request** (`config`, legacy, reset StartUp settings)
 
 *   **Action**: `com.android.server.startupservice.config`
 *   **Target package**: Not set (implicit broadcast)
@@ -2222,70 +2704,62 @@ Immediately after the setting request, send an additional `com.android.server.st
 
 > This is a one-way request. Sending the broadcast does not guarantee that the setting was applied. Verify the resulting state separately in the MDM.
 
-### Save and apply StartUp configuration
+##### Save and apply later
 
-Use `SaveStartUpConfig(setting, extras)` / `ApplyStartUpConfig()`. Both APIs require StartUp 6.10.0 or later. They throw `UnsatisfiedVersionException` before sending a request if the installed version is older or cannot be read. This check runs regardless of strict mode.
+When you finish saving settings, call apply once as shown in [Save and apply StartUp configuration](#save-and-apply-startup-configuration).
 
-Save queues configuration requests. Apply asks StartUp to execute its saved operations, including work saved from the UI, OEMConfig, or another SDK caller. Applying again reruns the saved list. Verify the applied values in the device settings.
-
-Supported settings and behavior depend on the device model and StartUp version. These APIs forward the typed request and do not validate whether each setting is supported.
-
-The `setting` argument selects the command. Use the exact Bundle keys and types below. Saving `option_reset=true` clears earlier saved requests and schedules a full reset on the next apply. Requests saved after scheduling the reset run on that apply.
-
-| `setting` | Bundle extras |
-| --- | --- |
-| `option` | `option_reset` bool |
-| `captive_portal` | `value` int, 0, 1 |
-| `wifi_channel` | `value` string[] |
-| `wifi_country_code` | `value` string |
-| `wifi_freq_band` | `value` int, 0, 1, 2 |
-| `wifi_open_noti` | `value` int, 0, 1 |
-| `wifi_roam_trigger` | `value` string |
-| `wifi_roam_delta` | `value` string |
-| `wifi_roam_period` | `value` string |
-| `wifi_sleep` | `value` int, 0, 1, 2 |
-| `wifi_stability` | `value` int, 1, 2 |
-| `apn` | string `apn_name`, `apn_url`, `apn_proxy`, `apn_port`, `apn_user`, `apn_password`, `apn_server`, `apn_mmsc`, `apn_mms_proxy`, `apn_mms_port`, `apn_mcc`, `apn_mnc`, `apn_type`, `apn_mvno_value`. int `apn_auth_type`, `apn_protocol`, `apn_roaming`, `apn_mvno` |
-| `file_download` | string `file_url`, `file_path`, `file_rename_value`. bool `file_rename` |
-| `ota_url` | `value` string |
-| `display` | bool `display_auto_brightness`, `display_auto_rotate`, `display_disable_screen_lock`. int `display_brightness_step`, `display_rotate_degree`, `display_sleep`, `display_policy_control`, `display_navigation_bar`, `display_battery_percentage`, `display_screensaver_mode`. string `display_screensaver_component` |
-| `location` | `location_mode` int |
-| `language` | `language_value` string |
-| `quick_tile` | string `quick_tile_action`, `quick_tile_items`. 항목은 기존 JSON string |
-| `volume` | bool `volume_vibrator`. int `volume_media`, `volume_ringtone`, `volume_notification`, `volume_alarm` |
-| `nfc` | bool `nfc_on`, `nfc_beam` |
-| `launcher` | `launcher_default` string |
-| `keyboard` | bool `keyboard_virtual`. int `keyboard_soft_keyboard_visibility`, `keyboard_notification_control`. string[] `keyboard_default` |
-| `etc` | int `etc_airplane`, `etc_bluetooth`, `etc_touch_mode`. bool `etc_unknown`, `etc_setup_after_reboot`, `etc_bypass_setup_wizard` |
+Saving `true` clears the new requests saved so far and schedules a full reset for the next apply. Requests saved after the reset was scheduled run on that apply.
 
 ```csharp
-using Android.OS;
-using M3Sdk.Xamarin;
-
-using var sdk = M3Mobile.Create(context);
-var config = ((M3Sdk.Xamarin.M3Sdk)sdk).StartUpConfig;
-using var volume = new Bundle();
-volume.PutInt("volume_media", 4);
-config.SaveStartUpConfig("volume", volume);
-using var notification = new Bundle();
-notification.PutInt("value", 0);
-config.SaveStartUpConfig("wifi_open_noti", notification);
-config.ApplyStartUpConfig();
+using (var extras = new Bundle())
+{
+    extras.PutBoolean("option_reset", true);
+    config.SaveStartUpConfig("option", extras);
+}
 ```
 
-**Direct Broadcast**
+**Broadcast Request** (`config.save`, save only)
 
 *   **Action**: `com.android.server.startupservice.config.save`
-*   **Action**: `com.android.server.startupservice.config.apply`
 *   **Target package**: `com.m3.startup`
 
-Send these requests in order to the target package `com.m3.startup`. The first two requests save values. The last request applies the saved configuration.
+| Extra | Type | Required | Value |
+| --- | --- | --- | --- |
+| `setting` | `String` | O | `option` |
+| `option_reset` | `Boolean` | O | `true` schedule a reset, `false` do not add a reset |
 
-| Step | Action | Extras |
-| --- | --- | --- |
-| 1. Save media volume | `com.android.server.startupservice.config.save` | `setting` (String) = `volume`, `volume_media` (Int) = `4` |
-| 2. Save Wi-Fi notification setting | `com.android.server.startupservice.config.save` | `setting` (String) = `wifi_open_noti`, `value` (Int) = `0` |
-| 3. Apply saved settings once | `com.android.server.startupservice.config.apply` | None |
+---
+
+### File Download API
+
+#### Download a File
+
+When you finish saving settings, call apply once as shown in [Save and apply StartUp configuration](#save-and-apply-startup-configuration).
+
+Replace the example URL with the real file URL. The file downloads when applying. You can save multiple distinct download requests.
+
+```csharp
+using (var extras = new Bundle())
+{
+    extras.PutString("file_url", "https://example.com/config.json");
+    extras.PutBoolean("file_rename", true);
+    extras.PutString("file_rename_value", "settings.json");
+    config.SaveStartUpConfig("file_download", extras);
+}
+```
+
+**Broadcast Request** (`config.save`, save only)
+
+*   **Action**: `com.android.server.startupservice.config.save`
+*   **Target package**: `com.m3.startup`
+
+| Extra | Type | Required | Value |
+| --- | --- | --- | --- |
+| `setting` | `String` | O | `file_download` |
+| `file_url` | `String` | O | URL of the file to download |
+| `file_path` | `String` | X | Destination directory. StartUp uses its default directory when omitted |
+| `file_rename` | `Boolean` | X | `true` saves the file under a different name |
+| `file_rename_value` | `String` | Conditional | File name to use when renaming |
 
 ---
 
@@ -2301,7 +2775,7 @@ This documents an existing StartUp broadcast; it does not add an SDK method.
 
 > **M3OTA V11.2.7 compatibility limitation**: This URL route cannot start installation after downloading the file. StartUp removes `.zip` from the filename, but M3OTA V11.2.7 uses the received name as-is. For example, after downloading `update.zip`, M3OTA looks for `/sdcard/Download/update` and stops the request because that file does not exist. Changing the URL filename alone does not resolve the mismatch. Follow the V11.2.7 example in [the local OTA file request section](#install-a-local-ota-zip-with-m3ota-broadcast) and send a separate M3OTA request with the downloaded ZIP file's full name in `file_name`.
 
-**Direct Broadcast**
+**Broadcast Request** (`system`)
 
 * **Action**: `com.android.server.startupservice.system`
 * **Target package**: `com.m3.startup`
@@ -2334,6 +2808,30 @@ completed. Installation eligibility, battery limits, and reboot behavior depend 
 the installed M3OTA version and device OS. M3OTA's installation battery limits are
 separate from StartUp's conditions for starting the download.
 
+##### Save and apply later
+
+When you finish saving settings, call apply once as shown in [Save and apply StartUp configuration](#save-and-apply-startup-configuration).
+
+Replace the example URL with the OTA file URL for the device. Apply requests the URL-based update.
+
+```csharp
+using (var extras = new Bundle())
+{
+    extras.PutString("value", "https://example.com/update.zip");
+    config.SaveStartUpConfig("ota_url", extras);
+}
+```
+
+**Broadcast Request** (`config.save`, save only)
+
+*   **Action**: `com.android.server.startupservice.config.save`
+*   **Target package**: `com.m3.startup`
+
+| Extra | Type | Required | Value |
+| --- | --- | --- | --- |
+| `setting` | `String` | O | `ota_url` |
+| `value` | `String` | O | OS update file URL |
+
 #### Install a Local OTA ZIP with M3OTA (Broadcast)
 
 M3OTA receives a broadcast to install an OTA ZIP already stored on the device.
@@ -2344,7 +2842,7 @@ This documents an existing M3OTA broadcast; it does not add an SDK method.
 
 For M3OTA versions confirmed in OS releases, pass `update.zip` as `file_name` only on V11.2.7; pass `update` on all others. If the app was updated after the OS release, use the currently installed version.
 
-**Direct Broadcast**
+**Broadcast Request**
 
 * **Action**: `com.m3.intent.action.UPDATE_PACKAGES`
 * **Target package**: `com.m3.m3ota`
@@ -2403,7 +2901,7 @@ m3.SetDateTime(DateTimeOffset.Now);
 m3.SetDateTime(2026, 5, 27, 10, 30, 0);
 ```
 
-**Direct Broadcast**
+**Broadcast Request** (`system`, apply without saving to StartUp)
 
 *   **Action**: `com.android.server.startupservice.system`
 *   **Target package**: Not set (implicit broadcast)
@@ -2429,7 +2927,7 @@ Sets the NTP server for automatic time synchronization. This setting takes effec
 m3.SetNtpServer("time.android.com");
 ```
 
-**Direct Broadcast**
+**Broadcast Request** (`system`, apply without saving to StartUp)
 
 *   **Action**: `com.android.server.startupservice.system`
 *   **Target package**: Not set (implicit broadcast)
@@ -2454,7 +2952,7 @@ Sets the system's default timezone.
 m3.SetTimeZone("Asia/Seoul");
 ```
 
-**Direct Broadcast**
+**Broadcast Request** (`system`, apply without saving to StartUp)
 
 *   **Action**: `com.android.server.startupservice.system`
 *   **Target package**: Not set (implicit broadcast)
@@ -2478,7 +2976,7 @@ Retrieves the currently configured NTP server address.
 string ntpServer = m3.GetNtpServer();
 ```
 
-**Direct Broadcast**
+**Broadcast Request**
 
 No direct command broadcast is available. This API reads Android system settings or a sticky system broadcast and does not send a command broadcast.
 
@@ -2494,7 +2992,7 @@ Retrieves the currently configured NTP synchronization interval.
 int ntpInterval = m3.GetNtpInterval();
 ```
 
-**Direct Broadcast**
+**Broadcast Request**
 
 No direct command broadcast is available. This API reads Android system settings or a sticky system broadcast and does not send a command broadcast.
 
@@ -2509,7 +3007,7 @@ Retrieves the system's current default timezone.
 string timeZone = m3.GetTimeZone();
 ```
 
-**Direct Broadcast**
+**Broadcast Request**
 
 No direct command broadcast is available. This API reads Android system settings or a sticky system broadcast and does not send a command broadcast.
 
@@ -2531,7 +3029,7 @@ Sets the USB connection mode to MTP (Media Transfer Protocol).
 m3.SetUsbModeMtp();
 ```
 
-**Direct Broadcast**
+**Broadcast Request** (`system`, apply without saving to StartUp)
 
 *   **Action**: `com.android.server.startupservice.system`
 *   **Target package**: Not set (implicit broadcast)
@@ -2555,7 +3053,7 @@ Sets the USB connection mode to RNDIS (USB Tethering).
 m3.SetUsbModeRndis();
 ```
 
-**Direct Broadcast**
+**Broadcast Request** (`system`, apply without saving to StartUp)
 
 *   **Action**: `com.android.server.startupservice.system`
 *   **Target package**: Not set (implicit broadcast)
@@ -2579,7 +3077,7 @@ Sets the USB connection mode to MIDI.
 m3.SetUsbModeMidi();
 ```
 
-**Direct Broadcast**
+**Broadcast Request** (`system`, apply without saving to StartUp)
 
 *   **Action**: `com.android.server.startupservice.system`
 *   **Target package**: Not set (implicit broadcast)
@@ -2603,7 +3101,7 @@ Sets the USB connection mode to PTP (Picture Transfer Protocol).
 m3.SetUsbModePtp();
 ```
 
-**Direct Broadcast**
+**Broadcast Request** (`system`, apply without saving to StartUp)
 
 *   **Action**: `com.android.server.startupservice.system`
 *   **Target package**: Not set (implicit broadcast)
@@ -2627,7 +3125,7 @@ Disables all USB data connections, setting the mode to charging only.
 m3.SetUsbModeNone();
 ```
 
-**Direct Broadcast**
+**Broadcast Request** (`system`, apply without saving to StartUp)
 
 *   **Action**: `com.android.server.startupservice.system`
 *   **Target package**: Not set (implicit broadcast)
@@ -2660,7 +3158,7 @@ m3.SetSdUsbStorageMountingBlocked(true, "com.example.USB_RESULT");
 m3.StartUp.SetSdUsbStorageMountingBlocked(true);
 ```
 
-**Direct Broadcast**
+**Broadcast Request** (`system`, apply without saving to StartUp)
 
 *   **Action**: `com.android.server.startupservice.system`
 *   **Target package**: Not set (implicit broadcast)
@@ -2707,7 +3205,7 @@ using System.Collections.Generic;
 IList<string> usbModes = m3.GetCurrentUsbModes();
 ```
 
-**Direct Broadcast**
+**Broadcast Request**
 
 No direct command broadcast is available. This API reads Android system settings or a sticky system broadcast and does not send a command broadcast.
 
@@ -2745,7 +3243,7 @@ IM3Cancelable request = m3.GetWifiMac((result, error) =>
 });
 ```
 
-**Direct Broadcast**
+**Broadcast Request** (`system`)
 
 *   **Action**: `com.android.server.startupservice.system`
 *   **Target package**: Not set (implicit broadcast)
@@ -2806,7 +3304,7 @@ IM3Cancelable request = m3.GetFactoryWifiMac((callbackResult, error) =>
 });
 ```
 
-**Direct Broadcast**
+**Broadcast Request** (`system`)
 
 *   **Action**: `com.android.server.startupservice.system`
 *   **Target package**: Not set (implicit broadcast)
@@ -2842,7 +3340,7 @@ m3.SetWifiEnabled(true);
 m3.SetWifiEnabled(false);
 ```
 
-**Direct Broadcast**
+**Broadcast Request** (`system`, apply without saving to StartUp)
 
 *   **Action**: `com.android.server.startupservice.system`
 *   **Target package**: Not set (implicit broadcast)
@@ -2867,7 +3365,7 @@ m3.EnableCaptivePortalDetection();
 m3.DisableCaptivePortalDetection();
 ```
 
-**Direct Broadcast**
+**Broadcast Request** (`config`, legacy, apply without saving to StartUp)
 
 *   **Action**: `com.android.server.startupservice.config`
 *   **Target package**: Not set (implicit broadcast)
@@ -2879,6 +3377,27 @@ m3.DisableCaptivePortalDetection();
 
 > This is a one-way request. Sending the broadcast does not guarantee that the setting was applied. Verify the resulting state separately in the MDM.
 
+##### Save and apply later
+
+When you finish saving settings, call apply once as shown in [Save and apply StartUp configuration](#save-and-apply-startup-configuration).
+
+```csharp
+using (var extras = new Bundle())
+{
+    extras.PutInt("value", 1);
+    config.SaveStartUpConfig("captive_portal", extras);
+}
+```
+
+**Broadcast Request** (`config.save`, save only)
+
+*   **Action**: `com.android.server.startupservice.config.save`
+*   **Target package**: `com.m3.startup`
+
+| Extra | Type | Required | Value |
+| --- | --- | --- | --- |
+| `setting` | `String` | O | `captive_portal` |
+| `value` | `Int` | O | `0` off, `1` on |
 
 #### Frequency Band Control
 
@@ -2893,7 +3412,7 @@ m3.AllowOnly2_4GHzWifiFrequencyBand();   // Allow only the 2.4 GHz band
 m3.AllowOnly5GHzWifiFrequencyBand();     // Allow only the 5 GHz band
 ```
 
-**Direct Broadcast**
+**Broadcast Request** (`config`, legacy, apply without saving to StartUp)
 
 *   **Action**: `com.android.server.startupservice.config`
 *   **Target package**: Not set (implicit broadcast)
@@ -2905,6 +3424,27 @@ m3.AllowOnly5GHzWifiFrequencyBand();     // Allow only the 5 GHz band
 
 > This is a one-way request. Sending the broadcast does not guarantee that the setting was applied. Verify the resulting state separately in the MDM.
 
+##### Save and apply later
+
+When you finish saving settings, call apply once as shown in [Save and apply StartUp configuration](#save-and-apply-startup-configuration).
+
+```csharp
+using (var extras = new Bundle())
+{
+    extras.PutInt("value", 0);
+    config.SaveStartUpConfig("wifi_freq_band", extras);
+}
+```
+
+**Broadcast Request** (`config.save`, save only)
+
+*   **Action**: `com.android.server.startupservice.config.save`
+*   **Target package**: `com.m3.startup`
+
+| Extra | Type | Required | Value |
+| --- | --- | --- | --- |
+| `setting` | `String` | O | `wifi_freq_band` |
+| `value` | `Int` | O | `0` all, `1` 2.4 GHz, `2` 5 GHz |
 
 #### Set Wi-Fi Country
 
@@ -2919,7 +3459,7 @@ Sets the Wi-Fi country code.
 m3.SetWifiCountry("KR");
 ```
 
-**Direct Broadcast**
+**Broadcast Request** (`config`, legacy, apply without saving to StartUp)
 
 *   **Action**: `com.android.server.startupservice.config`
 *   **Target package**: Not set (implicit broadcast)
@@ -2931,6 +3471,27 @@ m3.SetWifiCountry("KR");
 
 > This is a one-way request. Sending the broadcast does not guarantee that the setting was applied. Verify the resulting state separately in the MDM.
 
+##### Save and apply later
+
+When you finish saving settings, call apply once as shown in [Save and apply StartUp configuration](#save-and-apply-startup-configuration).
+
+```csharp
+using (var extras = new Bundle())
+{
+    extras.PutString("value", "KR");
+    config.SaveStartUpConfig("wifi_country_code", extras);
+}
+```
+
+**Broadcast Request** (`config.save`, save only)
+
+*   **Action**: `com.android.server.startupservice.config.save`
+*   **Target package**: `com.m3.startup`
+
+| Extra | Type | Required | Value |
+| --- | --- | --- | --- |
+| `setting` | `String` | O | `wifi_country_code` |
+| `value` | `String` | O | Two-letter country code, e.g. `KR` |
 
 #### Open Network Notification
 
@@ -2943,7 +3504,7 @@ m3.EnableOpenNetworkNotification();
 m3.DisableOpenNetworkNotification();
 ```
 
-**Direct Broadcast**
+**Broadcast Request** (`config`, legacy, apply without saving to StartUp)
 
 *   **Action**: `com.android.server.startupservice.config`
 *   **Target package**: Not set (implicit broadcast)
@@ -2955,6 +3516,27 @@ m3.DisableOpenNetworkNotification();
 
 > This is a one-way request. Sending the broadcast does not guarantee that the setting was applied. Verify the resulting state separately in the MDM.
 
+##### Save and apply later
+
+When you finish saving settings, call apply once as shown in [Save and apply StartUp configuration](#save-and-apply-startup-configuration).
+
+```csharp
+using (var extras = new Bundle())
+{
+    extras.PutInt("value", 0);
+    config.SaveStartUpConfig("wifi_open_noti", extras);
+}
+```
+
+**Broadcast Request** (`config.save`, save only)
+
+*   **Action**: `com.android.server.startupservice.config.save`
+*   **Target package**: `com.m3.startup`
+
+| Extra | Type | Required | Value |
+| --- | --- | --- | --- |
+| `setting` | `String` | O | `wifi_open_noti` |
+| `value` | `Int` | O | `0` off, `1` on |
 
 #### Roaming Configuration
 
@@ -2978,7 +3560,7 @@ Sets the signal strength (RSSI) threshold to start scanning for roaming.
 m3.SetRoamingTrigger(index);
 ```
 
-**Direct Broadcast**
+**Broadcast Request** (`config`, legacy, apply without saving to StartUp)
 
 *   **Action**: `com.android.server.startupservice.config`
 *   **Target package**: Not set (implicit broadcast)
@@ -2990,6 +3572,29 @@ m3.SetRoamingTrigger(index);
 
 > This is a one-way request. Sending the broadcast does not guarantee that the setting was applied. Verify the resulting state separately in the MDM.
 
+###### Save and apply later
+
+When you finish saving settings, call apply once as shown in [Save and apply StartUp configuration](#save-and-apply-startup-configuration).
+
+SL20, SL20K, and SL20P use the model-specific value directly. This example is for models that use an index.
+
+```csharp
+using (var extras = new Bundle())
+{
+    extras.PutString("value", "1");
+    config.SaveStartUpConfig("wifi_roam_trigger", extras);
+}
+```
+
+**Broadcast Request** (`config.save`, save only)
+
+*   **Action**: `com.android.server.startupservice.config.save`
+*   **Target package**: `com.m3.startup`
+
+| Extra | Type | Required | Value |
+| --- | --- | --- | --- |
+| `setting` | `String` | O | `wifi_roam_trigger` |
+| `value` | `String` | O | Roaming trigger for the device model, sent as a string |
 
 ##### Set Roaming Delta
 
@@ -3008,7 +3613,7 @@ Sets the minimum signal difference required to roam to a new AP.
 m3.SetRoamingDelta(index);
 ```
 
-**Direct Broadcast**
+**Broadcast Request** (`config`, legacy, apply without saving to StartUp)
 
 *   **Action**: `com.android.server.startupservice.config`
 *   **Target package**: Not set (implicit broadcast)
@@ -3020,6 +3625,53 @@ m3.SetRoamingDelta(index);
 
 > This is a one-way request. Sending the broadcast does not guarantee that the setting was applied. Verify the resulting state separately in the MDM.
 
+###### Save and apply later
+
+When you finish saving settings, call apply once as shown in [Save and apply StartUp configuration](#save-and-apply-startup-configuration).
+
+SL20, SL20K, and SL20P use the model-specific value directly. This example is for models that use an index.
+
+```csharp
+using (var extras = new Bundle())
+{
+    extras.PutString("value", "2");
+    config.SaveStartUpConfig("wifi_roam_delta", extras);
+}
+```
+
+**Broadcast Request** (`config.save`, save only)
+
+*   **Action**: `com.android.server.startupservice.config.save`
+*   **Target package**: `com.m3.startup`
+
+| Extra | Type | Required | Value |
+| --- | --- | --- | --- |
+| `setting` | `String` | O | `wifi_roam_delta` |
+| `value` | `String` | O | Roaming delta for the device model, sent as a string |
+
+##### Set Roaming Period
+
+When you finish saving settings, call apply once as shown in [Save and apply StartUp configuration](#save-and-apply-startup-configuration).
+
+On models that use an index, `"6"` selects 30 seconds. SL20, SL20K, and SL20P use the model-specific value directly.
+
+```csharp
+using (var extras = new Bundle())
+{
+    extras.PutString("value", "6");
+    config.SaveStartUpConfig("wifi_roam_period", extras);
+}
+```
+
+**Broadcast Request** (`config.save`, save only)
+
+*   **Action**: `com.android.server.startupservice.config.save`
+*   **Target package**: `com.m3.startup`
+
+| Extra | Type | Required | Value |
+| --- | --- | --- | --- |
+| `setting` | `String` | O | `wifi_roam_period` |
+| `value` | `String` | O | Roaming period for the device model, sent as a string |
 
 #### Wi-Fi Sleep Policy
 
@@ -3033,7 +3685,7 @@ m3.SetWifiSleepPolicyPluggedOnly();   // Keep on when plugged in
 m3.SetWifiSleepPolicyAlways();        // Allow sleep when screen is off
 ```
 
-**Direct Broadcast**
+**Broadcast Request** (`config`, legacy, apply without saving to StartUp)
 
 *   **Action**: `com.android.server.startupservice.config`
 *   **Target package**: Not set (implicit broadcast)
@@ -3045,6 +3697,27 @@ m3.SetWifiSleepPolicyAlways();        // Allow sleep when screen is off
 
 > This is a one-way request. Sending the broadcast does not guarantee that the setting was applied. Verify the resulting state separately in the MDM.
 
+##### Save and apply later
+
+When you finish saving settings, call apply once as shown in [Save and apply StartUp configuration](#save-and-apply-startup-configuration).
+
+```csharp
+using (var extras = new Bundle())
+{
+    extras.PutInt("value", 0);
+    config.SaveStartUpConfig("wifi_sleep", extras);
+}
+```
+
+**Broadcast Request** (`config.save`, save only)
+
+*   **Action**: `com.android.server.startupservice.config.save`
+*   **Target package**: `com.m3.startup`
+
+| Extra | Type | Required | Value |
+| --- | --- | --- | --- |
+| `setting` | `String` | O | `wifi_sleep` |
+| `value` | `Int` | O | `0` never, `1` plugged only, `2` always |
 
 #### Wi-Fi Stability
 
@@ -3058,7 +3731,7 @@ m3.SetWifiStabilityNormal(); // Balanced
 m3.SetWifiStabilityHigh();   // Performance focused (increases battery usage)
 ```
 
-**Direct Broadcast**
+**Broadcast Request** (`config`, legacy, apply without saving to StartUp)
 
 *   **Action**: `com.android.server.startupservice.config`
 *   **Target package**: Not set (implicit broadcast)
@@ -3070,6 +3743,27 @@ m3.SetWifiStabilityHigh();   // Performance focused (increases battery usage)
 
 > This is a one-way request. Sending the broadcast does not guarantee that the setting was applied. Verify the resulting state separately in the MDM.
 
+##### Save and apply later
+
+When you finish saving settings, call apply once as shown in [Save and apply StartUp configuration](#save-and-apply-startup-configuration).
+
+```csharp
+using (var extras = new Bundle())
+{
+    extras.PutInt("value", 1);
+    config.SaveStartUpConfig("wifi_stability", extras);
+}
+```
+
+**Broadcast Request** (`config.save`, save only)
+
+*   **Action**: `com.android.server.startupservice.config.save`
+*   **Target package**: `com.m3.startup`
+
+| Extra | Type | Required | Value |
+| --- | --- | --- | --- |
+| `setting` | `String` | O | `wifi_stability` |
+| `value` | `Int` | O | `1` normal, `2` high |
 
 #### Set Wi-Fi Channels
 
@@ -3084,7 +3778,7 @@ Sets the allowed Wi-Fi channels.
 m3.SetWifiChannel(1, 6, 11, 36);
 ```
 
-**Direct Broadcast**
+**Broadcast Request** (`config`, legacy, apply without saving to StartUp)
 
 *   **Action**: `com.android.server.startupservice.config`
 *   **Target package**: Not set (implicit broadcast)
@@ -3096,6 +3790,27 @@ m3.SetWifiChannel(1, 6, 11, 36);
 
 > This is a one-way request. Sending the broadcast does not guarantee that the setting was applied. Verify the resulting state separately in the MDM.
 
+##### Save and apply later
+
+When you finish saving settings, call apply once as shown in [Save and apply StartUp configuration](#save-and-apply-startup-configuration).
+
+```csharp
+using (var extras = new Bundle())
+{
+    extras.PutStringArray("value", new[] { "1", "6", "11" });
+    config.SaveStartUpConfig("wifi_channel", extras);
+}
+```
+
+**Broadcast Request** (`config.save`, save only)
+
+*   **Action**: `com.android.server.startupservice.config.save`
+*   **Target package**: `com.m3.startup`
+
+| Extra | Type | Required | Value |
+| --- | --- | --- | --- |
+| `setting` | `String` | O | `wifi_channel` |
+| `value` | `String[]` | O | Array of channel numbers as strings |
 
 #### Network Management
 
@@ -3122,7 +3837,7 @@ m3.SetAccessPoint(accessPoint);
 
 `AccessPoint` can be created with its constructor or `AccessPoint.Builder`. Required properties are `Ssid` and `Security`. Optional values include `Password`, `EnableStatic`, `IpAddress`, `Mask`, `Gateway`, `Dns`, `MacRandom`, and `HiddenSsid`. Builder methods are `SetSsid`, `SetSecurity`, `SetPassword`, `SetEnableStatic`, `SetIpAddress`, `SetMask`, `SetGateway`, `SetDns`, `SetMacRandom`, `SetHiddenSsid`, and `Build`.
 
-**Direct Broadcast**
+**Broadcast Request** (`system`, apply without saving to StartUp)
 
 *   **Action**: `com.android.server.startupservice.system`
 *   **Target package**: Not set (implicit broadcast)
@@ -3157,7 +3872,7 @@ Removes all saved Wi-Fi networks.
 m3.ClearSavedWifiNetworks();
 ```
 
-**Direct Broadcast**
+**Broadcast Request** (`system`, apply without saving to StartUp)
 
 *   **Action**: `com.android.server.startupservice.system`
 *   **Target package**: Not set (implicit broadcast)
@@ -3181,7 +3896,7 @@ Removes a specific Wi-Fi network.
 m3.RemoveWifiNetwork("M3-WiFi");
 ```
 
-**Direct Broadcast**
+**Broadcast Request** (`system`, apply without saving to StartUp)
 
 *   **Action**: `com.android.server.startupservice.system`
 *   **Target package**: Not set (implicit broadcast)
@@ -3209,7 +3924,7 @@ Retrieves the current Wi-Fi roaming threshold value.
 int roamingThreshold = m3.GetRoamingThreshold();
 ```
 
-**Direct Broadcast**
+**Broadcast Request**
 
 No direct command broadcast is available. This API reads Android system settings or a sticky system broadcast and does not send a command broadcast.
 
@@ -3225,7 +3940,7 @@ Retrieves the current Wi-Fi roaming delta value.
 int roamingDelta = m3.GetRoamingDelta();
 ```
 
-**Direct Broadcast**
+**Broadcast Request**
 
 No direct command broadcast is available. This API reads Android system settings or a sticky system broadcast and does not send a command broadcast.
 
@@ -3244,7 +3959,7 @@ Retrieves the current preferred Wi-Fi frequency band value.
 int frequencyBand = m3.GetWifiFrequencyBand();
 ```
 
-**Direct Broadcast**
+**Broadcast Request**
 
 No direct command broadcast is available. This API reads Android system settings or a sticky system broadcast and does not send a command broadcast.
 
@@ -3260,6 +3975,6 @@ Retrieves the current Wi-Fi country code.
 string countryCode = m3.GetWifiCountryCode();
 ```
 
-**Direct Broadcast**
+**Broadcast Request**
 
 No direct command broadcast is available. This API reads Android system settings or a sticky system broadcast and does not send a command broadcast.

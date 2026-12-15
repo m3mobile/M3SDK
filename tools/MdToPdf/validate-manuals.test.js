@@ -47,19 +47,22 @@ test("current four manuals match the Kotlin/C# action contract", () => {
   assert.match(validateManuals(REPO_ROOT), /Validated 4 manuals/);
 });
 
+const fixtureLeaf = "## API\n\n### Fixture API group\n\n#### Fixture feature\n\n" +
+  "##### Fixture setting\n\n###### Fixture Broadcast leaf\n\n";
+
 test("a new API leaf can be documented in all manuals without changing a count constant", (t) => {
   const root = fixture(t);
   const before = validateManuals(root);
-  const extra = "\n#### Fixture API\n\n**Direct Broadcast**\n\n" +
+  const extra = fixtureLeaf + "**Broadcast Request**\n\n" +
     "No direct command broadcast is available. Fixture-only explanation.\n\n";
-  for (const file of MANUALS) edit(root, file, "## API\n", "## API\n" + extra);
+  for (const file of MANUALS) edit(root, file, "## API\n", extra);
   const counts = (report) => [...report.matchAll(/\.md=(\d+)/g)].map((m) => Number(m[1]));
   assert.deepEqual(counts(validateManuals(root)), counts(before).map((count) => count + 1));
 });
 
 test("new inline code and version references in explanatory prose do not change the contract", (t) => {
   const root = fixture(t);
-  edit(root, MANUALS[1], "**Direct Broadcast**", "**Direct Broadcast**\n\n" +
+  edit(root, MANUALS[1], "**Broadcast Request**", "**Broadcast Request**\n\n" +
     "Editorial note: check `MDM` and version `99.1.0` before using `exampleTerm`.\n");
   assert.doesNotThrow(() => validateManuals(root));
 });
@@ -87,9 +90,10 @@ test("contract table row order does not change the contract", (t) => {
 });
 
 const mutations = [
-  ["missing leaf Broadcast status", "**Direct Broadcast**", "", /leaf API section has no direct Broadcast status/],
-  ["a code example cannot replace real Broadcast status", "**Direct Broadcast**",
-    "```text\n**Direct Broadcast**\n```", /leaf API section has no direct Broadcast status/],
+  ["missing leaf Broadcast status", "## API\n",
+    fixtureLeaf + "Fixture-only description.\n\n", /leaf API section has no Broadcast Request status/],
+  ["a code example cannot replace real Broadcast status", "## API\n",
+    fixtureLeaf + "```text\n**Broadcast Request**\n```\n\n", /leaf API section has no Broadcast Request status/],
   ["unknown request action", "**Action**: `com.android.server.startupservice.system`",
     "**Action**: `invalid.request.action`", /documented request actions differ/],
   ["wrong response action mapping", "**Response action**: `com.android.server.startupservice.system.response`",
@@ -122,8 +126,8 @@ const mutations = [
     "](#fixture-nonexistent-heading)", /TOC target does not match/],
   ["missing common broadcast example", /Implicit broadcast/g,
     "Example removed", /common Broadcast example is missing/],
-  ["API with no leaf sections", /^#{4,5} /gm,
-    "###### ", /API has no leaf sections/],
+  ["API with no leaf sections", /^#{4,6} /gm,
+    "### ", /API has no leaf sections/],
 ];
 
 for (const [name, before, after, error] of mutations) {
@@ -136,8 +140,8 @@ for (const [name, before, after, error] of mutations) {
 
 test("an extra Broadcast block in only one manual is rejected", (t) => {
   const root = fixture(t);
-  edit(root, MANUALS[1], "**Direct Broadcast**", "**Direct Broadcast**\n\n" +
-    "No direct command broadcast is available.\n\n**Direct Broadcast**");
+  edit(root, MANUALS[1], "**Broadcast Request**", "**Broadcast Request**\n\n" +
+    "No direct command broadcast is available.\n\n**Broadcast Request**");
   assert.throws(() => validateManuals(root), /contracts differ/);
 });
 
